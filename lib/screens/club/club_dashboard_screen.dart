@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/sample_club_events.dart';
 import '../../models/event.dart';
+import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/date_labels.dart';
@@ -12,6 +14,8 @@ import 'add_event_screen.dart';
 
 /// Dashboard for a logged-in club: shows the club's posted events and lets
 /// the club add new events or log out.
+///
+/// Shown through the club auth gate, so it is only reachable when signed in.
 class ClubDashboardScreen extends StatefulWidget {
   const ClubDashboardScreen({super.key, this.initialEvents});
 
@@ -46,8 +50,15 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
     });
   }
 
-  void _logOut() {
-    Navigator.of(context).popUntil((route) => route.isFirst);
+  Future<void> _logOut() async {
+    final messenger = ScaffoldMessenger.of(context);
+    // The auth gate replaces this screen with Club Login after logout.
+    await context.read<ClubAuthProvider>().signOut();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('You have been logged out.')),
+      );
   }
 
   void _showEvent(Event event) {
@@ -63,6 +74,9 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final count = _events.length;
+    final clubName = context.select<ClubAuthProvider, String>(
+      (auth) => auth.account?.clubName ?? sampleClubName,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -105,7 +119,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Text(
-                                sampleClubName,
+                                clubName,
                                 style: AppTextStyles.sectionTitle(context),
                               ),
                               const SizedBox(height: AppSpacing.xs),

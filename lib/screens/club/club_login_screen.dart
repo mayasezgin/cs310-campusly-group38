@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/auth_service.dart';
+import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/validators.dart';
+import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
 import '../../widgets/primary_button.dart';
-import 'club_dashboard_screen.dart';
 import 'club_signup_screen.dart';
 
 /// Login screen for authorized student clubs.
 ///
-/// Step 2.2 is UI-only: when the form is valid we navigate straight to the
-/// Club Dashboard. Firebase Authentication will replace this in Step 3.
+/// Logs in with Firebase Authentication through [ClubAuthProvider]. It is
+/// shown by the club auth gate, which switches to the Club Dashboard as soon
+/// as the login succeeds, so this screen doesn't navigate by itself.
 class ClubLoginScreen extends StatefulWidget {
   const ClubLoginScreen({super.key});
 
@@ -27,6 +31,9 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  /// Error from Firebase, for example a wrong password.
+  String? _errorMessage;
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -34,7 +41,8 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
     super.dispose();
   }
 
-  void _logIn() {
+  Future<void> _logIn() async {
+    setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -43,12 +51,21 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
         );
       return;
     }
-    Navigator.of(context).pushReplacementNamed(ClubDashboardScreen.routeName);
+    FocusScope.of(context).unfocus();
+    try {
+      await context.read<ClubAuthProvider>().signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isBusy = context.select<ClubAuthProvider, bool>((a) => a.isBusy);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Home'), centerTitle: false),
@@ -100,7 +117,13 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
                     validator: Validators.password,
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  PrimaryButton(label: 'Log In', onPressed: _logIn),
+                  if (_errorMessage != null)
+                    FormErrorBanner(message: _errorMessage!),
+                  PrimaryButton(
+                    label: 'Log In',
+                    onPressed: _logIn,
+                    isLoading: isBusy,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
                     alignment: WrapAlignment.center,

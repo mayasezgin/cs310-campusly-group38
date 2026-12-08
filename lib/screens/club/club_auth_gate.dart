@@ -1,0 +1,37 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../state/club_auth_provider.dart';
+import 'club_dashboard_screen.dart';
+import 'club_login_screen.dart';
+
+/// Entry point of the club side.
+///
+/// Shows [child] (the Club Dashboard by default) when a club is signed in,
+/// and the Club Login screen otherwise. Because it rebuilds when the login
+/// state changes:
+/// - a club that reopens the app goes straight to its dashboard,
+/// - a successful login or sign-up opens the dashboard,
+/// - after logout the login screen comes back, and the dashboard is no longer
+///   in the navigation history, so the back button can't return to it.
+class ClubAuthGate extends StatelessWidget {
+  const ClubAuthGate({super.key, this.child = const ClubDashboardScreen()});
+
+  /// The protected screen to show to a signed-in club.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = context.select<ClubAuthProvider, AuthStatus>(
+      (auth) => auth.status,
+    );
+    switch (status) {
+      case AuthStatus.unknown:
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      case AuthStatus.signedIn:
+        return child;
+      case AuthStatus.signedOut:
+        return const ClubLoginScreen();
+    }
+  }
+}

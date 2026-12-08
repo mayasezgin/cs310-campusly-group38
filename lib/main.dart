@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 
@@ -9,6 +10,8 @@ import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/saved_screen.dart';
+import 'services/firebase_auth_service.dart';
+import 'state/club_auth_provider.dart';
 import 'state/saved_events.dart';
 import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
@@ -24,7 +27,13 @@ Future<void> main() async {
 
   debugPrint('Firebase initialized: ${Firebase.app().options.projectId}');
 
-  runApp(const CampuslyApp());
+  runApp(
+    // Shares the club's login state with every screen.
+    ChangeNotifierProvider(
+      create: (_) => ClubAuthProvider(FirebaseAuthService()),
+      child: const CampuslyApp(),
+    ),
+  );
 }
 
 class CampuslyApp extends StatelessWidget {

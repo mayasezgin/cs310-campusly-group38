@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/auth_service.dart';
+import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/validators.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
 import '../../widgets/primary_button.dart';
 
-/// Sign-up screen where a student club requests an account.
+/// Sign-up screen where a student club creates its account.
 ///
-/// UI-only in Step 2.2: a valid form shows a confirmation dialog explaining
-/// that the account needs approval, then returns to Club Login.
+/// Creates a Firebase Authentication account through [ClubAuthProvider] and
+/// saves the club name on it. The new account is signed in right away, so
+/// closing this screen lands on the Club Dashboard.
 class ClubSignUpScreen extends StatefulWidget {
   const ClubSignUpScreen({super.key});
 
@@ -30,6 +35,9 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  /// Error from Firebase, for example an email that is already in use.
+  String? _errorMessage;
+
   @override
   void dispose() {
     _clubNameController.dispose();
@@ -40,16 +48,28 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
   }
 
   Future<void> _signUp() async {
+    setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+
+    final clubName = _clubNameController.text.trim();
+    try {
+      await context.read<ClubAuthProvider>().signUp(
+        clubName: clubName,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
+      return;
+    }
+    if (!mounted) return;
 
     await showConfirmationDialog(
       context,
-      title: 'Request Sent',
-      message:
-          '${_clubNameController.text.trim()} has been registered. '
-          'You can log in once your club account is approved.',
-      buttonLabel: 'Back to Login',
-      icon: Icons.mark_email_read_outlined,
+      title: 'Account Created',
+      message: '$clubName is ready to publish campus events.',
+      buttonLabel: 'Go to Dashboard',
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -57,6 +77,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isBusy = context.select<ClubAuthProvider, bool>((a) => a.isBusy);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Club Login'), centerTitle: false),
@@ -123,14 +144,14 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.verified_user_outlined,
+                        Icons.badge_outlined,
                         color: colors.onSecondaryContainer,
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          'Club accounts require approval before they can '
-                          'publish events.',
+                          'Your club name will be shown on the events you '
+                          'publish.',
                           style: AppTextStyles.caption(context),
                         ),
                       ),
@@ -138,7 +159,13 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                PrimaryButton(label: 'Sign Up', onPressed: _signUp),
+                if (_errorMessage != null)
+                  FormErrorBanner(message: _errorMessage!),
+                PrimaryButton(
+                  label: 'Sign Up',
+                  onPressed: _signUp,
+                  isLoading: isBusy,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   alignment: WrapAlignment.center,

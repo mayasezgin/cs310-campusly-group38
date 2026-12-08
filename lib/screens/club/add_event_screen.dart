@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/sample_club_events.dart';
 import '../../models/event.dart';
+import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/date_labels.dart';
@@ -138,7 +140,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
       endAt: _combine(_date!, _endTime!),
       location: _locationController.text.trim(),
       category: _category!,
-      organizerName: sampleClubName,
+      organizerName:
+          context.read<ClubAuthProvider>().account?.clubName ?? sampleClubName,
     );
 
     await showConfirmationDialog(
