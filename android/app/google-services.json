@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "312962217527",
+    "project_id": "campusly-501a1",
+    "storage_bucket": "campusly-501a1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:312962217527:android:57177b0ca676b26191b1b2",
+        "android_client_info": {
+          "package_name": "com.example.campusly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCX4BW-J8q76exmhijeNLbBCAjoGGaKZto"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

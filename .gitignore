@@ -79,3 +79,5 @@ app.*.map.json
 
 # Private config
 .env
+
+/android/build/
