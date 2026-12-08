@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
 
 import 'data/sample_events.dart';
 import 'routes/club_routes.dart';
@@ -14,9 +17,13 @@ const campusGreen = CampuslyColors.green;
 const campusCream = CampuslyColors.cream;
 const campusLightGreen = CampuslyColors.lightGreen;
 
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-void main() {
+  debugPrint('Firebase initialized: ${Firebase.app().options.projectId}');
+
   runApp(const CampuslyApp());
 }
 
