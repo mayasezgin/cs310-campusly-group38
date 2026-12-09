@@ -4,6 +4,7 @@ import '../models/event.dart';
 import '../state/saved_events.dart';
 import 'event_details_screen.dart';
 import '../theme/campusly_style.dart';
+import '../widgets/student_data_state.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({
@@ -12,12 +13,18 @@ class EventsScreen extends StatefulWidget {
     required this.savedEvents,
     this.homeSearchQuery = '',
     this.searchRequestId = 0,
+    this.isLoading = false,
+    this.loadError,
+    this.onRetry,
   });
 
   final List<Event> events;
   final SavedEvents savedEvents;
   final String homeSearchQuery;
   final int searchRequestId;
+  final bool isLoading;
+  final String? loadError;
+  final VoidCallback? onRetry;
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
@@ -59,6 +66,37 @@ class _EventsScreenState extends State<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // while events are loading.
+    if (widget.isLoading) {
+      return const ColoredBox(
+        color: cream,
+        child: StudentDataStateView.loading(
+          message: 'Loading campus events...',
+        ),
+      );
+    }
+
+    // loading fails.
+    if (widget.loadError != null) {
+      return ColoredBox(
+        color: cream,
+        child: StudentDataStateView.error(
+          message: 'Could not load campus events.',
+          onRetry: widget.onRetry,
+        ),
+      );
+    }
+
+    // if no events exist in the data source.
+    if (widget.events.isEmpty) {
+      return const ColoredBox(
+        color: cream,
+        child: StudentDataStateView.empty(
+          message: 'No campus events available yet.',
+        ),
+      );
+    }
+
     final filteredEvents = widget.events.where((event) {
       final query = searchQuery.trim().toLowerCase();
 
