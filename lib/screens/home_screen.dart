@@ -5,6 +5,8 @@ import '../state/saved_events.dart';
 import 'event_details_screen.dart';
 import 'club/club_login_screen.dart';
 import '../theme/campusly_style.dart';
+import '../models/event.dart';
+import '../widgets/student_data_state.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -12,17 +14,28 @@ class HomeScreen extends StatelessWidget {
     this.onTabSelected,
     required this.savedEvents,
     this.onSearchSubmitted,
+    this.events,
+    this.isLoadingEvents = false,
+    this.eventsLoadError,
+    this.onRetryEvents,
   });
 
   final ValueChanged<int>? onTabSelected;
   final SavedEvents savedEvents;
   final ValueChanged<String>? onSearchSubmitted;
+  final List<Event>? events;
+  final bool isLoadingEvents;
+  final String? eventsLoadError;
+  final VoidCallback? onRetryEvents;
 
   @override
   Widget build(BuildContext context) {
     const primaryGreen = CampuslyColors.green;
     const backgroundCream = CampuslyColors.cream;
     const lightGreen = CampuslyColors.lightGreen;
+
+    final upcomingEvents = (events ?? sampleEvents()).toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
     return Container(
       color: backgroundCream,
@@ -209,28 +222,40 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            ...sampleEvents()
-                .take(2)
-                .map(
-                  (event) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (context) => EventDetailsScreen(
-                              event: event,
-                              savedEvents: savedEvents,
-                            ),
+            if (isLoadingEvents)
+              const StudentDataStateView.loading(
+                message: 'Loading upcoming events...',
+              )
+            else if (eventsLoadError != null)
+              StudentDataStateView.error(
+                message: 'Could not load upcoming events.',
+                onRetry: onRetryEvents,
+              )
+            else if (upcomingEvents.isEmpty)
+              const StudentDataStateView.empty(
+                message: 'No upcoming events available yet.',
+              )
+            else
+              ...upcomingEvents.take(2).map(
+                (event) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (context) => EventDetailsScreen(
+                            event: event,
+                            savedEvents: savedEvents,
                           ),
-                        );
-                      },
-                      child: EventCard(event: event),
-                    ),
+                        ),
+                      );
+                    },
+                    child: EventCard(event: event),
                   ),
                 ),
+              ),
           ],
         ),
       ),
