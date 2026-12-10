@@ -1,14 +1,40 @@
+import 'package:campusly/data/sample_events.dart';
+import 'package:campusly/data/sample_menus.dart';
 import 'package:campusly/main.dart';
+import 'package:campusly/models/event.dart';
 import 'package:campusly/screens/events_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/screens/menu_screen.dart';
 import 'package:campusly/screens/saved_screen.dart';
+import 'package:campusly/state/event_provider.dart';
+import 'package:campusly/state/menu_provider.dart';
+import 'package:campusly/state/saved_events.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'fakes/fake_event_repository.dart';
+import 'fakes/fake_menu_repository.dart';
+
+/// The app with the shared providers from main.dart, backed by in-memory
+/// repositories instead of Firestore.
+Widget campuslyApp({FakeEventRepository? events}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider(create: (_) => SavedEvents()),
+    ChangeNotifierProvider(
+      create: (_) =>
+          EventProvider(events ?? FakeEventRepository(sampleEvents())),
+    ),
+    ChangeNotifierProvider(
+      create: (_) => MenuProvider(FakeMenuRepository(sampleMenus())),
+    ),
+  ],
+  child: const CampuslyApp(),
+);
 
 void main() {
   testWidgets('Starts on Home and opens each tab', (tester) async {
-    await tester.pumpWidget(const CampuslyApp());
+    await tester.pumpWidget(campuslyApp());
 
     const screens = {
       'Home': HomeScreen,
@@ -38,7 +64,7 @@ void main() {
   });
 
   testWidgets('Saved cards and Events bookmarks share state', (tester) async {
-    await tester.pumpWidget(const CampuslyApp());
+    await tester.pumpWidget(campuslyApp());
 
     Future<void> openTab(String label) async {
       await tester.tap(find.widgetWithText(NavigationDestination, label));
@@ -77,5 +103,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(save, findsOneWidget);
     expect(unsave, findsNothing);
+  });
+
+  testWidgets('Events tab shows events published while it is open', (
+    tester,
+  ) async {
+    final repository = FakeEventRepository(sampleEvents());
+    await tester.pumpWidget(campuslyApp(events: repository));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Events'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chess Night'), findsNothing);
+
+    // Starts before every sample event, so it is first in the list.
+    final start = DateTime.now().add(const Duration(hours: 1));
+    await repository.createEvent(
+      Event(
+        id: '',
+        title: 'Chess Night',
+        description: 'Open games for every level.',
+        startAt: start,
+        endAt: start.add(const Duration(hours: 2)),
+        location: 'Student Center',
+        category: EventCategory.clubs,
+        organizerName: 'Chess Club',
+        ownerId: 'uid-chess',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chess Night'), findsOneWidget);
   });
 }

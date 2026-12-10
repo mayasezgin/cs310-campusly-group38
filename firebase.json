@@ -1,1 +1,34 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"campusly-501a1","appId":"1:312962217527:android:57177b0ca676b26191b1b2","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"campusly-501a1","appId":"1:312962217527:ios:a83b43903ccb140d91b1b2","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"campusly-501a1","configurations":{"android":"1:312962217527:android:57177b0ca676b26191b1b2","ios":"1:312962217527:ios:a83b43903ccb140d91b1b2"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "campusly-501a1",
+          "appId": "1:312962217527:android:57177b0ca676b26191b1b2",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "campusly-501a1",
+          "appId": "1:312962217527:ios:a83b43903ccb140d91b1b2",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "campusly-501a1",
+          "configurations": {
+            "android": "1:312962217527:android:57177b0ca676b26191b1b2",
+            "ios": "1:312962217527:ios:a83b43903ccb140d91b1b2"
+          }
+        }
+      }
+    }
+  }
+}
