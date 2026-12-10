@@ -1,0 +1,84 @@
+rules_version = '2';
+
+// Campusly security rules.
+//
+// - Students use the app without an account, so events and menus are
+//   publicly readable.
+// - Clubs sign in with Firebase Authentication (email and password). A club
+//   can publish events under its own UID and edit or delete only those.
+// - Club emails and names live only in Firebase Authentication, never in
+//   Firestore, so no private account data is readable here.
+// - Menus are published from the Firebase Console, which bypasses these
+//   rules, so the app can never write them.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A signed-in club account (email and password, not anonymous).
+    function isClub() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isText(value, minSize, maxSize) {
+      return value is string && value.size() >= minSize && value.size() <= maxSize;
+    }
+
+    // The event data contract, shared with lib/models/event.dart.
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'startAt', 'endAt', 'location', 'category',
+          'organizerName', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'startAt', 'endAt', 'location', 'category',
+          'organizerName', 'ownerId', 'imagePathOrUrl', 'createdAt', 'updatedAt'
+        ])
+        && isText(data.title, 1, 80)
+        && isText(data.description, 1, 500)
+        && isText(data.location, 1, 120)
+        && isText(data.organizerName, 1, 60)
+        && data.category in ['academic', 'social', 'sports', 'clubs']
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt > data.startAt
+        && data.ownerId is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.get('imagePathOrUrl', null) == null
+          || isText(data.imagePathOrUrl, 1, 2048));
+    }
+
+    match /events/{eventId} {
+      allow read: if true;
+
+      // The owner must be the club creating the event, and the server sets
+      // both timestamps (FieldValue.serverTimestamp()).
+      allow create: if isClub()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidEvent(request.resource.data);
+
+      // Only the owner can edit, and the owner and creation time can't change,
+      // so an event can't be transferred to another club.
+      allow update: if isClub()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && isValidEvent(request.resource.data);
+
+      allow delete: if isClub() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /menus/{menuId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Everything else is denied (this is also Firestore's default).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
