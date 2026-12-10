@@ -135,6 +135,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     // The screens listen to SavedEvents themselves, so it is only read here.
     final savedEvents = context.read<SavedEvents>();
     final events = context.watch<EventProvider>();
+    final menuProvider = context.watch<MenuProvider>();
 
     return Scaffold(
       body: SafeArea(
@@ -151,7 +152,12 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               onRetryEvents: events.retry,
             ),
 
-            const MenuScreen(),
+            MenuScreen(
+              menus: menuProvider.menus,
+              isLoading: menuProvider.isLoading,
+              loadError: menuProvider.errorMessage,
+              onRetry: menuProvider.retry,
+            ),
 
             EventsScreen(
               events: events.upcomingEvents,
