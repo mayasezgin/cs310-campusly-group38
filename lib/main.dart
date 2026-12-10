@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 
-import 'data/sample_events.dart';
+import 'repositories/firestore_event_repository.dart';
+import 'repositories/firestore_menu_repository.dart';
 import 'routes/club_routes.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
@@ -12,6 +13,8 @@ import 'screens/menu_screen.dart';
 import 'screens/saved_screen.dart';
 import 'services/firebase_auth_service.dart';
 import 'state/club_auth_provider.dart';
+import 'state/event_provider.dart';
+import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
 import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
@@ -28,9 +31,22 @@ Future<void> main() async {
   debugPrint('Firebase initialized: ${Firebase.app().options.projectId}');
 
   runApp(
-    // Shares the club's login state with every screen.
-    ChangeNotifierProvider(
-      create: (_) => ClubAuthProvider(FirebaseAuthService()),
+    MultiProvider(
+      providers: [
+        // Shares the club's login state with every screen.
+        ChangeNotifierProvider(
+          create: (_) => ClubAuthProvider(FirebaseAuthService()),
+        ),
+        // Bookmarked events, shared by every bookmark button.
+        ChangeNotifierProvider(create: (_) => SavedEvents()),
+        // Live events and cafeteria menus from Cloud Firestore.
+        ChangeNotifierProvider(
+          create: (_) => EventProvider(FirestoreEventRepository()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => MenuProvider(FirestoreMenuRepository()),
+        ),
+      ],
       child: const CampuslyApp(),
     ),
   );
@@ -96,8 +112,6 @@ class _CampuslyNavigation extends StatefulWidget {
 class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   static const _eventsTabIndex = 2;
 
-  final _events = sampleEvents();
-  final _savedEvents = SavedEvents();
   int _selectedIndex = 0;
   String _homeSearchQuery = '';
   int _searchRequestId = 0;
@@ -110,12 +124,6 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     });
   }
 
-  @override
-  void dispose() {
-    _savedEvents.dispose();
-    super.dispose();
-  }
-
   void _selectTab(int index) {
     setState(() {
       _selectedIndex = index;
@@ -124,6 +132,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    // The screens listen to SavedEvents themselves, so it is only read here.
+    final savedEvents = context.read<SavedEvents>();
+    final events = context.watch<EventProvider>();
+
     return Scaffold(
       body: SafeArea(
         child: IndexedStack(
@@ -131,19 +143,20 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
           children: [
             HomeScreen(
               onTabSelected: _selectTab,
-              savedEvents: _savedEvents,
+              savedEvents: savedEvents,
               onSearchSubmitted: _searchFromHome,
             ),
             const MenuScreen(),
             EventsScreen(
-              events: _events,
-              savedEvents: _savedEvents,
+              events: events.upcomingEvents,
+              savedEvents: savedEvents,
               homeSearchQuery: _homeSearchQuery,
               searchRequestId: _searchRequestId,
             ),
             SavedScreen(
-              events: _events,
-              savedEvents: _savedEvents,
+              // All events, so a saved event stays listed after it ends.
+              events: events.events,
+              savedEvents: savedEvents,
               onExploreEvents: () => _selectTab(_eventsTabIndex),
             ),
           ],
