@@ -145,7 +145,12 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               onTabSelected: _selectTab,
               savedEvents: savedEvents,
               onSearchSubmitted: _searchFromHome,
+              events: events.upcomingEvents,
+              isLoadingEvents: events.isLoading,
+              eventsLoadError: events.errorMessage,
+              onRetryEvents: events.retry,
             ),
+
             const MenuScreen(),
 
             EventsScreen(
