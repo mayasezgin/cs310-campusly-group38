@@ -147,14 +147,18 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               onSearchSubmitted: _searchFromHome,
             ),
             const MenuScreen(),
+
             EventsScreen(
               events: events.upcomingEvents,
               savedEvents: savedEvents,
               homeSearchQuery: _homeSearchQuery,
               searchRequestId: _searchRequestId,
+              isLoading: events.isLoading,
+              loadError: events.errorMessage,
+              onRetry: events.retry,
             ),
+
             SavedScreen(
-              // All events, so a saved event stays listed after it ends.
               events: events.events,
               savedEvents: savedEvents,
               onExploreEvents: () => _selectTab(_eventsTabIndex),
