@@ -1,16 +1,19 @@
 import 'package:campusly/models/club_account.dart';
 import 'package:campusly/models/event.dart';
+import 'package:campusly/repositories/data_exception.dart';
 import 'package:campusly/routes/club_routes.dart';
 import 'package:campusly/screens/club/add_event_screen.dart';
 import 'package:campusly/screens/club/club_dashboard_screen.dart';
 import 'package:campusly/screens/club/club_login_screen.dart';
 import 'package:campusly/screens/club/club_signup_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
+import 'package:campusly/state/event_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_event_repository.dart';
 
 const chessClub = ClubAccount(
   uid: 'uid-chess',
@@ -18,19 +21,50 @@ const chessClub = ClubAccount(
   clubName: 'Chess Club',
 );
 
-/// Wraps [app] with the club login state, like main.dart does.
-Widget withAuth(FakeAuthService auth, Widget app) =>
-    ChangeNotifierProvider(create: (_) => ClubAuthProvider(auth), child: app);
+Event clubEvent({
+  String id = 'chess-1',
+  String title = 'Chess Tournament',
+  String ownerId = 'uid-chess',
+  String organizerName = 'Chess Club',
+}) => Event(
+  id: id,
+  title: title,
+  description: 'Weekly rapid chess games for all levels.',
+  startAt: DateTime(2030, 3, 10, 16),
+  endAt: DateTime(2030, 3, 10, 18),
+  location: 'FENS G032',
+  category: EventCategory.clubs,
+  organizerName: organizerName,
+  ownerId: ownerId,
+);
+
+/// Wraps [app] with the club login state and the events, like main.dart
+/// does, but with fakes instead of Firebase.
+Widget withAuth(
+  FakeAuthService auth,
+  Widget app, {
+  FakeEventRepository? events,
+}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider(create: (_) => ClubAuthProvider(auth)),
+    ChangeNotifierProvider(
+      create: (_) => EventProvider(events ?? FakeEventRepository()),
+    ),
+  ],
+  child: app,
+);
 
 /// Starts on a blank home page and pushes [route] on top of it.
 Future<void> pumpRoute(
   WidgetTester tester,
   String route, {
   FakeAuthService? auth,
+  FakeEventRepository? events,
 }) async {
   await tester.pumpWidget(
     withAuth(
       auth ?? FakeAuthService(),
+      events: events,
       MaterialApp(
         routes: clubRoutes,
         home: Builder(
@@ -117,7 +151,12 @@ void main() {
       tester,
     ) async {
       final auth = FakeAuthService()..addAccount(chessClub, 'secret123');
-      await pumpRoute(tester, ClubLoginScreen.routeName, auth: auth);
+      await pumpRoute(
+        tester,
+        ClubLoginScreen.routeName,
+        auth: auth,
+        events: FakeEventRepository([clubEvent()]),
+      );
       await tester.enterText(field('Email'), chessClub.email);
       await tester.enterText(field('Password'), 'secret123');
       await tester.tap(find.text('Log In'));
@@ -125,7 +164,7 @@ void main() {
 
       expect(find.byType(ClubDashboardScreen), findsOneWidget);
       expect(find.text('Chess Club'), findsOneWidget);
-      expect(find.text('3 events'), findsOneWidget);
+      expect(find.text('Chess Tournament'), findsOneWidget);
 
       await tester.tap(find.text('Log Out'));
       await tester.pumpAndSettle();
@@ -216,27 +255,133 @@ void main() {
   });
 
   group('Club Dashboard', () {
-    testWidgets('shows empty state without events', (tester) async {
+    Future<void> openDashboard(
+      WidgetTester tester,
+      FakeEventRepository events,
+    ) => pumpRoute(
+      tester,
+      ClubDashboardScreen.routeName,
+      auth: FakeAuthService(signedIn: chessClub),
+      events: events,
+    );
+
+    testWidgets('shows only the club\'s own events', (tester) async {
+      await openDashboard(
+        tester,
+        FakeEventRepository([
+          clubEvent(),
+          clubEvent(
+            id: 'robotics-1',
+            title: 'Robot Building Night',
+            ownerId: 'uid-robotics',
+            organizerName: 'Robotics Club',
+          ),
+        ]),
+      );
+
+      expect(find.text('Chess Tournament'), findsOneWidget);
+      expect(find.text('Robot Building Night'), findsNothing);
+      expect(find.text('1 event'), findsOneWidget);
+    });
+
+    testWidgets('shows a loading indicator before events arrive', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         withAuth(
           FakeAuthService(signedIn: chessClub),
-          const MaterialApp(home: ClubDashboardScreen(initialEvents: [])),
+          events: FakeEventRepository([clubEvent()]),
+          const MaterialApp(home: ClubDashboardScreen()),
         ),
       );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Chess Tournament'), findsOneWidget);
+    });
+
+    testWidgets('shows empty state without events', (tester) async {
+      await openDashboard(tester, FakeEventRepository());
       expect(find.text('No events yet'), findsOneWidget);
       expect(find.text('Create Your First Event'), findsOneWidget);
     });
 
+    testWidgets('shows an error and loads again after Try Again', (
+      tester,
+    ) async {
+      final events = FakeEventRepository([clubEvent()])
+        ..failWith(const DataException('No internet connection.'));
+      await openDashboard(tester, events);
+
+      expect(find.text('Could not load your events'), findsOneWidget);
+      expect(find.text('No internet connection.'), findsOneWidget);
+
+      events.recover();
+      await tester.tap(find.text('Try Again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chess Tournament'), findsOneWidget);
+    });
+
     testWidgets('Add Event button opens the form', (tester) async {
-      await pumpRoute(
-        tester,
-        ClubDashboardScreen.routeName,
-        auth: FakeAuthService(signedIn: chessClub),
-      );
+      await openDashboard(tester, FakeEventRepository([clubEvent()]));
       await tester.tap(find.text('Add Event'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(AddEventScreen), findsOneWidget);
+    });
+
+    testWidgets('editing an event saves it and updates the list', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+
+      final events = FakeEventRepository([clubEvent()]);
+      await openDashboard(tester, events);
+
+      await tester.tap(find.text('Chess Tournament'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Event'), findsOneWidget);
+      await tester.enterText(field('Event Title'), 'Chess Finals');
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Event updated.'), findsOneWidget);
+      expect(find.byType(ClubDashboardScreen), findsOneWidget);
+      expect(find.text('Chess Finals'), findsOneWidget);
+      expect((await events.getEvent('chess-1'))!.title, 'Chess Finals');
+    });
+
+    testWidgets('deleting asks first, then removes the event', (tester) async {
+      final events = FakeEventRepository([clubEvent()]);
+      await openDashboard(tester, events);
+
+      await tester.tap(find.text('Chess Tournament'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete event?'), findsOneWidget);
+
+      // Cancel keeps the event.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await events.getEvent('chess-1'), isNotNull);
+
+      await tester.tap(find.text('Chess Tournament'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Event deleted.'), findsOneWidget);
+      expect(await events.getEvent('chess-1'), isNull);
+      expect(find.text('No events yet'), findsOneWidget);
     });
   });
 
@@ -244,59 +389,33 @@ void main() {
     // 9:00 today, so a 16:00 start (the picker default) is in the future.
     final now = DateTime(2026, 11, 12, 9);
 
-    Future<void> openForm(WidgetTester tester, ValueChanged<Event?> onDone) =>
-        tester.pumpWidget(
-          withAuth(
-            FakeAuthService(signedIn: chessClub),
-            MaterialApp(
-              home: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () async {
-                    onDone(
-                      await Navigator.of(context).push<Event>(
-                        MaterialPageRoute(
-                          builder: (_) => AddEventScreen(now: () => now),
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('Open'),
+    Future<void> openForm(
+      WidgetTester tester,
+      FakeEventRepository events,
+    ) async {
+      await tester.pumpWidget(
+        withAuth(
+          FakeAuthService(signedIn: chessClub),
+          events: events,
+          MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => AddEventScreen(now: () => now),
+                  ),
                 ),
+                child: const Text('Open'),
               ),
             ),
           ),
-        );
-
-    Future<void> tapPublish(WidgetTester tester) async {
-      await tester.tap(find.text('Publish Event'));
+        ),
+      );
+      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows required errors on empty submit', (tester) async {
-      await openForm(tester, (_) {});
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-      await tapPublish(tester);
-
-      expect(find.text('Event title is required.'), findsOneWidget);
-      expect(find.text('Date is required.'), findsOneWidget);
-      expect(find.text('Start time is required.'), findsOneWidget);
-      expect(find.text('End time is required.'), findsOneWidget);
-      expect(find.text('Event Created'), findsNothing);
-    });
-
-    testWidgets('valid form shows confirmation and returns the event', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.75;
-      addTearDown(tester.view.reset);
-
-      Event? created;
-      await openForm(tester, (event) => created = event);
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-
+    Future<void> fillValidForm(WidgetTester tester) async {
       await tester.enterText(field('Event Title'), 'Tree Planting Day');
 
       // Date picker opens on today; confirm it.
@@ -326,18 +445,66 @@ void main() {
         field('Description'),
         'Help us plant trees around campus.',
       );
+    }
 
+    Future<void> tapPublish(WidgetTester tester) async {
+      await tester.tap(find.text('Publish Event'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows required errors on empty submit', (tester) async {
+      final events = FakeEventRepository();
+      await openForm(tester, events);
       await tapPublish(tester);
+
+      expect(find.text('Event title is required.'), findsOneWidget);
+      expect(find.text('Date is required.'), findsOneWidget);
+      expect(find.text('Start time is required.'), findsOneWidget);
+      expect(find.text('End time is required.'), findsOneWidget);
+      expect(find.text('Event Created'), findsNothing);
+      expect(await events.watchEvents().first, isEmpty);
+    });
+
+    testWidgets('valid form saves the event under the club\'s UID', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+
+      final events = FakeEventRepository();
+      await openForm(tester, events);
+      await fillValidForm(tester);
+      await tapPublish(tester);
+
       expect(find.text('Event Created'), findsOneWidget);
       await tester.tap(find.text('Back to Dashboard'));
       await tester.pumpAndSettle();
+      expect(find.byType(AddEventScreen), findsNothing);
 
-      expect(created, isNotNull);
-      expect(created!.title, 'Tree Planting Day');
-      expect(created!.category, EventCategory.social);
-      expect(created!.organizerName, 'Chess Club');
-      expect(created!.startAt, DateTime(2026, 11, 12, 16));
-      expect(created!.endAt, DateTime(2026, 11, 12, 18));
+      final saved = await events.watchEvents().first;
+      expect(saved, hasLength(1));
+      final created = saved.single;
+      expect(created.title, 'Tree Planting Day');
+      expect(created.category, EventCategory.social);
+      expect(created.organizerName, 'Chess Club');
+      expect(created.ownerId, chessClub.uid);
+      expect(created.startAt, DateTime(2026, 11, 12, 16));
+      expect(created.endAt, DateTime(2026, 11, 12, 18));
+    });
+
+    testWidgets('shows the error when saving fails', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+
+      await openForm(tester, _FailingEventRepository());
+      await fillValidForm(tester);
+      await tapPublish(tester);
+
+      expect(find.text('No internet connection.'), findsOneWidget);
+      expect(find.text('Event Created'), findsNothing);
+      expect(find.byType(AddEventScreen), findsOneWidget);
     });
   });
 
@@ -353,6 +520,7 @@ void main() {
           tester,
           route,
           auth: FakeAuthService(signedIn: signedIn),
+          events: FakeEventRepository([clubEvent()]),
         );
         expect(tester.takeException(), isNull, reason: '$route $signedIn');
       }
@@ -360,9 +528,17 @@ void main() {
     await tester.pumpWidget(
       withAuth(
         FakeAuthService(signedIn: chessClub),
-        const MaterialApp(home: ClubDashboardScreen(initialEvents: [])),
+        const MaterialApp(home: ClubDashboardScreen()),
       ),
     );
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+}
+
+/// Fails every save, like Firestore without a connection.
+class _FailingEventRepository extends FakeEventRepository {
+  @override
+  Future<String> createEvent(Event event) async =>
+      throw const DataException('No internet connection.');
 }
