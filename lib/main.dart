@@ -150,6 +150,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               isLoadingEvents: events.isLoading,
               eventsLoadError: events.errorMessage,
               onRetryEvents: events.retry,
+              todayMenu: menuProvider.menuFor(DateTime.now()),
+              isLoadingMenu: menuProvider.isLoading,
+              menuLoadError: menuProvider.errorMessage,
+              onRetryMenu: menuProvider.retry,
             ),
 
             MenuScreen(
