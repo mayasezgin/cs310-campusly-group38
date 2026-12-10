@@ -73,10 +73,23 @@ void main() {
       await tester.tap(find.text('Log In'));
       await tester.pumpAndSettle();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
-      expect(
-        find.text('Password must be at least 6 characters.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Password must be at least'), findsNothing);
+      expect(find.byType(ClubDashboardScreen), findsNothing);
+    });
+
+    testWidgets('does not check the password length, Firebase does', (
+      tester,
+    ) async {
+      final auth = FakeAuthService()..addAccount(chessClub, 'secret123');
+      await pumpRoute(tester, ClubLoginScreen.routeName, auth: auth);
+
+      await tester.enterText(field('Email'), chessClub.email);
+      await tester.enterText(field('Password'), '123');
+      await tester.tap(find.text('Log In'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Password must be at least'), findsNothing);
+      expect(find.text('Incorrect email or password.'), findsOneWidget);
       expect(find.byType(ClubDashboardScreen), findsNothing);
     });
 
