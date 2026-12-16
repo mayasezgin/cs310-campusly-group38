@@ -9,6 +9,7 @@ import 'package:campusly/screens/saved_screen.dart';
 import 'package:campusly/state/event_provider.dart';
 import 'package:campusly/state/menu_provider.dart';
 import 'package:campusly/state/saved_events.dart';
+import 'package:campusly/state/user_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,7 @@ import 'fakes/fake_menu_repository.dart';
 Widget campuslyApp({FakeEventRepository? events}) => MultiProvider(
   providers: [
     ChangeNotifierProvider(create: (_) => SavedEvents()),
+    ChangeNotifierProvider(create: (_) => UserPreferences()),
     ChangeNotifierProvider(
       create: (_) =>
           EventProvider(events ?? FakeEventRepository(sampleEvents())),

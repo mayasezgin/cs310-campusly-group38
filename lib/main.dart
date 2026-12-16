@@ -12,10 +12,12 @@ import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/saved_screen.dart';
 import 'services/firebase_auth_service.dart';
+import 'services/preferences_service.dart';
 import 'state/club_auth_provider.dart';
 import 'state/event_provider.dart';
 import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
+import 'state/user_preferences.dart';
 import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
 
@@ -30,6 +32,10 @@ Future<void> main() async {
 
   debugPrint('Firebase initialized: ${Firebase.app().options.projectId}');
 
+  // Loaded before the first frame, so saved events and the last selected
+  // category are restored right away. Null if the device storage fails.
+  final preferences = await PreferencesService.load();
+
   runApp(
     MultiProvider(
       providers: [
@@ -38,7 +44,13 @@ Future<void> main() async {
           create: (_) => ClubAuthProvider(FirebaseAuthService()),
         ),
         // Bookmarked events, shared by every bookmark button.
-        ChangeNotifierProvider(create: (_) => SavedEvents()),
+        ChangeNotifierProvider(
+          create: (_) => SavedEvents(preferences: preferences),
+        ),
+        // The student's settings, such as the last selected event category.
+        ChangeNotifierProvider(
+          create: (_) => UserPreferences(preferences: preferences),
+        ),
         // Live events and cafeteria menus from Cloud Firestore.
         ChangeNotifierProvider(
           create: (_) => EventProvider(FirestoreEventRepository()),
@@ -117,6 +129,8 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   int _searchRequestId = 0;
 
   void _searchFromHome(String query) {
+    // The Events screen shows all categories for a search from Home.
+    context.read<UserPreferences>().selectEventCategory(null);
     setState(() {
       _homeSearchQuery = query;
       _searchRequestId++;
@@ -132,8 +146,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    // The screens listen to SavedEvents themselves, so it is only read here.
+    // The screens use SavedEvents and UserPreferences themselves, so they are
+    // only read here.
     final savedEvents = context.read<SavedEvents>();
+    final userPreferences = context.read<UserPreferences>();
     final events = context.watch<EventProvider>();
 
     return Scaffold(
@@ -150,6 +166,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
             EventsScreen(
               events: events.upcomingEvents,
               savedEvents: savedEvents,
+              userPreferences: userPreferences,
               homeSearchQuery: _homeSearchQuery,
               searchRequestId: _searchRequestId,
             ),
@@ -158,6 +175,9 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               events: events.events,
               savedEvents: savedEvents,
               onExploreEvents: () => _selectTab(_eventsTabIndex),
+              isLoading: events.isLoading,
+              loadError: events.errorMessage,
+              onRetry: events.retry,
             ),
           ],
         ),
