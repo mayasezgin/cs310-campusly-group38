@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../state/saved_events.dart';
+import '../state/user_preferences.dart';
 import 'event_details_screen.dart';
 import '../theme/campusly_style.dart';
 
@@ -10,12 +11,18 @@ class EventsScreen extends StatefulWidget {
     super.key,
     required this.events,
     required this.savedEvents,
+    this.userPreferences,
     this.homeSearchQuery = '',
     this.searchRequestId = 0,
   });
 
   final List<Event> events;
   final SavedEvents savedEvents;
+
+  /// Restores the last selected category and stores new selections. When
+  /// null, the selection is kept only while the screen is open.
+  final UserPreferences? userPreferences;
+
   final String homeSearchQuery;
   final int searchRequestId;
 
@@ -33,6 +40,7 @@ class _EventsScreenState extends State<EventsScreen> {
   void initState() {
     super.initState();
     searchQuery = widget.homeSearchQuery;
+    selectedCategory = widget.userPreferences?.selectedEventCategory;
     _searchController = TextEditingController(text: searchQuery);
   }
 
@@ -51,6 +59,15 @@ class _EventsScreenState extends State<EventsScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Shows the events in [category], or all events when it is null, and
+  /// remembers the choice for the next app start.
+  void _selectCategory(EventCategory? category) {
+    setState(() {
+      selectedCategory = category;
+    });
+    widget.userPreferences?.selectEventCategory(category);
   }
 
   static const primaryGreen = CampuslyColors.green;
@@ -127,11 +144,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 label: const Text('All'),
                 selected: selectedCategory == null,
                 selectedColor: lightGreen,
-                onSelected: (_) {
-                  setState(() {
-                    selectedCategory = null;
-                  });
-                },
+                onSelected: (_) => _selectCategory(null),
               ),
 
               for (final category in EventCategory.values)
@@ -141,11 +154,7 @@ class _EventsScreenState extends State<EventsScreen> {
                   ),
                   selected: selectedCategory == category,
                   selectedColor: lightGreen,
-                  onSelected: (_) {
-                    setState(() {
-                      selectedCategory = category;
-                    });
-                  },
+                  onSelected: (_) => _selectCategory(category),
                 ),
             ],
           ),
