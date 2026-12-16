@@ -44,3 +44,16 @@ commands from the repository root:
 flutter pub get
 flutter run
 ```
+
+## Testing Firestore Security Rules
+
+`tool/firestore_rules_test.mjs` checks `firestore.rules` on the local
+Firestore emulator, using the demo project `demo-campusly`, so nothing reaches
+the real Firebase project. It needs the Firebase CLI, Node.js 18 or newer and
+Java. Run it from the repository root:
+
+```sh
+firebase emulators:exec --only firestore --project demo-campusly "node tool/firestore_rules_test.mjs"
+```
+
+It prints one line per check and exits with code 1 if any check fails.

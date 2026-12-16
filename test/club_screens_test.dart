@@ -6,6 +6,7 @@ import 'package:campusly/screens/club/add_event_screen.dart';
 import 'package:campusly/screens/club/club_dashboard_screen.dart';
 import 'package:campusly/screens/club/club_login_screen.dart';
 import 'package:campusly/screens/club/club_signup_screen.dart';
+import 'package:campusly/screens/club/verify_email_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
 import 'package:campusly/state/event_provider.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ const chessClub = ClubAccount(
   uid: 'uid-chess',
   email: 'chess@university.edu',
   clubName: 'Chess Club',
+  emailVerified: true,
 );
 
 Event clubEvent({
@@ -228,10 +230,12 @@ void main() {
       await submit(tester);
       expect(find.text('Account Created'), findsOneWidget);
 
-      await tester.tap(find.text('Go to Dashboard'));
+      // The new account must verify its email before the dashboard opens.
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.byType(ClubDashboardScreen), findsOneWidget);
-      expect(find.text('Robotics Club'), findsOneWidget);
+      expect(find.byType(VerifyEmailScreen), findsOneWidget);
+      expect(find.byType(ClubDashboardScreen), findsNothing);
+      expect(find.text('robotics@university.edu'), findsOneWidget);
     });
 
     testWidgets('shows an error when the email is already used', (

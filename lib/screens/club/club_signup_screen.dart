@@ -14,9 +14,10 @@ import '../../widgets/primary_button.dart';
 
 /// Sign-up screen where a student club creates its account.
 ///
-/// Creates a Firebase Authentication account through [ClubAuthProvider] and
-/// saves the club name on it. The new account is signed in right away, so
-/// closing this screen lands on the Club Dashboard.
+/// Creates a Firebase Authentication account through [ClubAuthProvider],
+/// saves the club name on it and sends a verification email. The new account
+/// is signed in right away, so closing this screen lands on the email
+/// verification screen, which opens the Club Dashboard once it's verified.
 class ClubSignUpScreen extends StatefulWidget {
   const ClubSignUpScreen({super.key});
 
@@ -52,11 +53,12 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
-    final clubName = _clubNameController.text.trim();
+    final auth = context.read<ClubAuthProvider>();
+    final email = _emailController.text.trim();
     try {
-      await context.read<ClubAuthProvider>().signUp(
-        clubName: clubName,
-        email: _emailController.text,
+      await auth.signUp(
+        clubName: _clubNameController.text.trim(),
+        email: email,
         password: _passwordController.text,
       );
     } on AuthException catch (e) {
@@ -65,11 +67,17 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     }
     if (!mounted) return;
 
+    // The account exists even if the email failed; the next screen can
+    // resend it.
     await showConfirmationDialog(
       context,
       title: 'Account Created',
-      message: '$clubName is ready to publish campus events.',
-      buttonLabel: 'Go to Dashboard',
+      message: auth.verificationEmailError == null
+          ? 'We sent a verification link to $email. Verify your email to '
+                'open the Club Dashboard.'
+          : "We couldn't send the verification email. You can send it "
+                'again on the next screen.',
+      buttonLabel: 'Continue',
     );
     if (mounted) Navigator.of(context).pop();
   }
