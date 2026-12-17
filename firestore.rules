@@ -5,7 +5,8 @@ rules_version = '2';
 // - Students use the app without an account, so events and menus are
 //   publicly readable.
 // - Clubs sign in with Firebase Authentication (email and password). A club
-//   can publish events under its own UID and edit or delete only those.
+//   with a verified email can publish events under its own UID and edit or
+//   delete only those. Until the email is verified it can't write anything.
 // - Club emails and names live only in Firebase Authentication, never in
 //   Firestore, so no private account data is readable here.
 // - Menus are published from the Firebase Console, which bypasses these
@@ -17,6 +18,12 @@ service cloud.firestore {
     function isClub() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // A club that has opened the link in its verification email. The app
+    // refreshes the ID token after verifying, so the claim is up to date.
+    function isVerifiedClub() {
+      return isClub() && request.auth.token.email_verified == true;
     }
 
     function isText(value, minSize, maxSize) {
@@ -53,7 +60,7 @@ service cloud.firestore {
 
       // The owner must be the club creating the event, and the server sets
       // both timestamps (FieldValue.serverTimestamp()).
-      allow create: if isClub()
+      allow create: if isVerifiedClub()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
@@ -61,14 +68,15 @@ service cloud.firestore {
 
       // Only the owner can edit, and the owner and creation time can't change,
       // so an event can't be transferred to another club.
-      allow update: if isClub()
+      allow update: if isVerifiedClub()
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && isValidEvent(request.resource.data);
 
-      allow delete: if isClub() && resource.data.ownerId == request.auth.uid;
+      allow delete: if isVerifiedClub()
+        && resource.data.ownerId == request.auth.uid;
     }
 
     match /menus/{menuId} {

@@ -1,26 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/sample_club_events.dart';
 import '../../models/event.dart';
+import '../../repositories/data_exception.dart';
 import '../../state/club_auth_provider.dart';
+import '../../state/event_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../utils/validators.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/primary_button.dart';
 
-/// Form that lets a club create a new event.
+/// Form that lets a club create a new event, or edit one of its events.
 ///
-/// After a valid submission an "Event Created" dialog is shown and the new
-/// [Event] is returned to the Club Dashboard with `Navigator.pop`.
+/// The event is saved to Firestore through [EventProvider], under the
+/// signed-in club's Firebase UID. The Club Dashboard listens to the same
+/// provider, so it shows the change without a manual refresh.
 class AddEventScreen extends StatefulWidget {
-  const AddEventScreen({super.key, this.now});
+  const AddEventScreen({super.key, this.event, this.now});
 
   static const routeName = '/club/add-event';
+
+  /// The event to edit. Null to create a new event.
+  final Event? event;
 
   /// Overrides the current time (used by tests).
   final DateTime Function()? now;
@@ -42,10 +48,32 @@ class _AddEventScreenState extends State<AddEventScreen> {
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
   EventCategory? _category;
+  bool _isSaving = false;
+  String? _errorMessage;
+
+  bool get _isEditing => widget.event != null;
 
   DateTime get _now => widget.now?.call() ?? DateTime.now();
 
   DateTime get _today => DateTime(_now.year, _now.month, _now.day);
+
+  @override
+  void initState() {
+    super.initState();
+    final event = widget.event;
+    if (event == null) return;
+    // Fill the form with the event being edited.
+    _titleController.text = event.title;
+    _locationController.text = event.location;
+    _descriptionController.text = event.description;
+    _date = DateUtils.dateOnly(event.startAt);
+    _startTime = TimeOfDay.fromDateTime(event.startAt);
+    _endTime = TimeOfDay.fromDateTime(event.endAt);
+    _category = event.category;
+    _dateController.text = longDateLabel(_date!);
+    _startController.text = timeLabel(_startTime!);
+    _endController.text = timeLabel(_endTime!);
+  }
 
   @override
   void dispose() {
@@ -62,11 +90,13 @@ class _AddEventScreenState extends State<AddEventScreen> {
       DateTime(date.year, date.month, date.day, time.hour, time.minute);
 
   Future<void> _pickDate() async {
+    final initial = _date ?? _today;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date ?? _today,
-      // Past dates cannot be selected.
-      firstDate: _today,
+      initialDate: initial,
+      // Past dates cannot be selected, except the date an edited event
+      // already has.
+      firstDate: initial.isBefore(_today) ? initial : _today,
       lastDate: _today.add(const Duration(days: 365)),
     );
     if (picked == null) return;
@@ -97,15 +127,27 @@ class _AddEventScreenState extends State<AddEventScreen> {
     });
   }
 
+  /// True when an edited event keeps its original start, so a club can
+  /// still fix the title or description of an event that has started.
+  bool get _keepsOriginalStart =>
+      _isEditing &&
+      _date != null &&
+      _startTime != null &&
+      _combine(_date!, _startTime!) == widget.event!.startAt;
+
   String? _validateDate(String? _) {
     if (_date == null) return 'Date is required.';
-    if (_date!.isBefore(_today)) return 'Date cannot be in the past.';
+    if (_date!.isBefore(_today) && !_keepsOriginalStart) {
+      return 'Date cannot be in the past.';
+    }
     return null;
   }
 
   String? _validateStart(String? _) {
     if (_startTime == null) return 'Start time is required.';
-    if (_date != null && !_combine(_date!, _startTime!).isAfter(_now)) {
+    if (_date != null &&
+        !_keepsOriginalStart &&
+        !_combine(_date!, _startTime!).isAfter(_now)) {
       return 'Start time must be in the future.';
     }
     return null;
@@ -121,9 +163,10 @@ class _AddEventScreenState extends State<AddEventScreen> {
     return null;
   }
 
-  Future<void> _publish() async {
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(content: Text('Please fix the highlighted fields.')),
@@ -131,34 +174,68 @@ class _AddEventScreenState extends State<AddEventScreen> {
       return;
     }
 
-    final startAt = _combine(_date!, _startTime!);
+    final account = context.read<ClubAuthProvider>().account;
+    if (account == null) {
+      setState(() => _errorMessage = 'Please log in again to save events.');
+      return;
+    }
+    final events = context.read<EventProvider>();
     final event = Event(
-      id: 'club-${startAt.millisecondsSinceEpoch}',
+      // Firestore creates the ID of a new event.
+      id: widget.event?.id ?? '',
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
-      startAt: startAt,
+      startAt: _combine(_date!, _startTime!),
       endAt: _combine(_date!, _endTime!),
       location: _locationController.text.trim(),
       category: _category!,
-      organizerName:
-          context.read<ClubAuthProvider>().account?.clubName ?? sampleClubName,
+      organizerName: account.clubName,
+      imagePathOrUrl: widget.event?.imagePathOrUrl,
+      ownerId: account.uid,
     );
 
-    await showConfirmationDialog(
-      context,
-      title: 'Event Created',
-      message:
-          '"${event.title}" has been published and is now visible '
-          'to students.',
-      buttonLabel: 'Back to Dashboard',
-    );
-    if (mounted) Navigator.of(context).pop(event);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+    try {
+      if (_isEditing) {
+        await events.updateEvent(event);
+      } else {
+        await events.createEvent(event, ownerId: account.uid);
+      }
+    } on DataException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
+      return;
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+    if (!mounted) return;
+
+    if (_isEditing) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Event updated.')));
+    } else {
+      await showConfirmationDialog(
+        context,
+        title: 'Event Created',
+        message:
+            '"${event.title}" has been published and is now visible '
+            'to students.',
+        buttonLabel: 'Back to Dashboard',
+      );
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create New Event')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Event' : 'Create New Event'),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -236,8 +313,12 @@ class _AddEventScreenState extends State<AddEventScreen> {
                           hintText: 'e.g. Innovation Lab · Room 204',
                           textInputAction: TextInputAction.next,
                           suffixIcon: const Icon(Icons.location_on_outlined),
-                          validator: (value) =>
-                              Validators.length(value, 'Location', min: 3),
+                          validator: (value) => Validators.length(
+                            value,
+                            'Location',
+                            min: 3,
+                            max: 120,
+                          ),
                         ),
                         FieldLabel(
                           label: 'Category',
@@ -287,7 +368,18 @@ class _AddEventScreenState extends State<AddEventScreen> {
                 AppSpacing.xl,
                 AppSpacing.lg,
               ),
-              child: PrimaryButton(label: 'Publish Event', onPressed: _publish),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_errorMessage != null)
+                    FormErrorBanner(message: _errorMessage!),
+                  PrimaryButton(
+                    label: _isEditing ? 'Save Changes' : 'Publish Event',
+                    onPressed: _save,
+                    isLoading: _isSaving,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -114,7 +114,10 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
                     label: 'Password',
                     controller: _passwordController,
                     textInputAction: TextInputAction.done,
-                    validator: Validators.password,
+                    // Only sign-up checks the length. Here Firebase decides
+                    // whether the password is right.
+                    validator: (value) =>
+                        Validators.required(value, 'Password'),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   if (_errorMessage != null)

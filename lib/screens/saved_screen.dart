@@ -9,11 +9,23 @@ class SavedScreen extends StatelessWidget {
     required this.events,
     required this.savedEvents,
     required this.onExploreEvents,
+    this.isLoading = false,
+    this.loadError,
+    this.onRetry,
   });
 
+  /// The loaded events; saved IDs with no event here (deleted, or not loaded
+  /// yet) are skipped.
   final List<Event> events;
   final SavedEvents savedEvents;
   final VoidCallback onExploreEvents;
+
+  /// Whether [events] are still loading.
+  final bool isLoading;
+
+  /// A readable message when loading [events] failed, otherwise null.
+  final String? loadError;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +34,32 @@ class SavedScreen extends StatelessWidget {
       builder: (context, child) {
         final saved = events.where((event) => savedEvents.isSaved(event.id));
         if (saved.isEmpty) {
+          // Saved events that haven't loaded yet: wait, or offer to retry,
+          // instead of saying nothing is saved.
+          final hasSavedIds = savedEvents.savedIds.isNotEmpty;
+          if (hasSavedIds && isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (hasSavedIds && loadError != null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(loadError!, textAlign: TextAlign.center),
+                    if (onRetry != null) ...[
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: onRetry,
+                        child: const Text('Try Again'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
           return Center(
             child: FilledButton(
               onPressed: onExploreEvents,
