@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/club_theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/form/form_error_banner.dart';
@@ -102,11 +103,10 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Club Sign Up', style: AppTextStyles.screenTitle(context)),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Register your club to publish campus events',
-                  style: AppTextStyles.body(context),
+                const ClubHero(
+                  eyebrow: 'Campusly · New club',
+                  title: 'Club Sign Up',
+                  subtitle: 'Register your club to publish campus events',
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 LabeledTextField(

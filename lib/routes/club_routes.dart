@@ -5,6 +5,7 @@ import '../screens/club/club_auth_gate.dart';
 import '../screens/club/club_dashboard_screen.dart';
 import '../screens/club/club_login_screen.dart';
 import '../screens/club/club_signup_screen.dart';
+import '../theme/club_theme.dart';
 
 /// Named routes for the club flow:
 /// Club Login → Club Sign-Up, Club Login → Club Dashboard → Add Event.
@@ -12,9 +13,12 @@ import '../screens/club/club_signup_screen.dart';
 /// The login, dashboard and add event routes go through [ClubAuthGate], so
 /// the protected screens are only shown to a signed-in club with a verified
 /// email. Everyone else sees the login or email verification screen.
+///
+/// Every club screen is wrapped in [ClubTheme], so it uses the new palette.
 final Map<String, WidgetBuilder> clubRoutes = {
-  ClubLoginScreen.routeName: (_) => const ClubAuthGate(),
-  ClubSignUpScreen.routeName: (_) => const ClubSignUpScreen(),
-  ClubDashboardScreen.routeName: (_) => const ClubAuthGate(),
-  AddEventScreen.routeName: (_) => const ClubAuthGate(child: AddEventScreen()),
+  ClubLoginScreen.routeName: (_) => const ClubTheme(child: ClubAuthGate()),
+  ClubSignUpScreen.routeName: (_) => const ClubTheme(child: ClubSignUpScreen()),
+  ClubDashboardScreen.routeName: (_) => const ClubTheme(child: ClubAuthGate()),
+  AddEventScreen.routeName: (_) =>
+      const ClubTheme(child: ClubAuthGate(child: AddEventScreen())),
 };
