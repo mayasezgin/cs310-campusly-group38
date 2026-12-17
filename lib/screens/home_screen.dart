@@ -43,52 +43,94 @@ class HomeScreen extends StatelessWidget {
     const backgroundCream = CampuslyColors.cream;
     const lightGreen = CampuslyColors.lightGreen;
 
+    // Campusly 4.0 colors for the redesigned Home screen.
+    const brandGreen = Color(0xFF075A43);
+    const heroGreen = Color(0xFF152B24);
+    const limeAccent = Color(0xFFD5FA65);
+
+    final today = DateTime.now();
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
+    const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
     final upcomingEvents = (events ?? sampleEvents()).toList()
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
     return Container(
       color: backgroundCream,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width > 1160
+              ? (MediaQuery.sizeOf(context).width - 1100) / 2
+              : 20,
+          vertical: 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Campusly header
+            // Campusly 4.0 branding and notifications.
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Campusly',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: primaryGreen,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Campus',
+                              style: TextStyle(color: brandGreen),
+                            ),
+                            TextSpan(
+                              text: 'ly',
+                              style: TextStyle(color: Color(0xFFF36A42)),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Your campus, connected.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: primaryGreen.withValues(alpha: 0.7),
+                      const Text(
+                        'YOUR CAMPUS, CONNECTED.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                          color: Color(0xFF64756B),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 IconButton(
+                  tooltip: 'Notifications',
                   onPressed: () {
                     showDialog<void>(
                       context: context,
-                      builder: (context) => AlertDialog(
+                      builder: (dialogContext) => AlertDialog(
                         title: const Text('Notifications'),
                         content: const Text(
                           'Event reminders will appear here.',
                         ),
                         actions: [
                           TextButton(
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: () => Navigator.pop(dialogContext),
                             child: const Text('OK'),
                           ),
                         ],
@@ -97,13 +139,176 @@ class HomeScreen extends StatelessWidget {
                   },
                   icon: const Icon(
                     Icons.notifications_outlined,
-                    color: primaryGreen,
+                    color: brandGreen,
                   ),
                 ),
               ],
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
+
+            // Welcome area with today's date.
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'YOUR CAMPUS · TODAY',
+                        style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF668271),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Hello, student.',
+                        style: TextStyle(
+                          fontSize: 27,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                          color: Color(0xFF18231E),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        "Here's what's happening today.",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF64756B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 68,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E7DF)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        months[today.month - 1],
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64756B),
+                        ),
+                      ),
+                      Text(
+                        '${today.day}',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: brandGreen,
+                        ),
+                      ),
+                      Text(
+                        weekdays[today.weekday - 1],
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64756B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            // Featured welcome banner.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [heroGreen, Color(0xFF24543B)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned(
+                    right: -24,
+                    top: -24,
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: 125,
+                      color: limeAccent.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'YOUR DAY AT A GLANCE',
+                        style: TextStyle(
+                          color: limeAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Make today a\ngood campus day.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 31,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Discover upcoming events and everything '
+                        'happening on campus.',
+                        style: TextStyle(
+                          color: Color(0xFFE0EAE2),
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        onPressed: () => onTabSelected?.call(2),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: limeAccent,
+                          foregroundColor: heroGreen,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 13,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.arrow_outward, size: 18),
+                        label: const Text(
+                          'Explore events',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
 
             // Search field
             TextField(
