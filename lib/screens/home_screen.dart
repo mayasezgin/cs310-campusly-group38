@@ -41,7 +41,6 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     const primaryGreen = CampuslyColors.green;
     const backgroundCream = CampuslyColors.cream;
-    const lightGreen = CampuslyColors.lightGreen;
 
     // Campusly 4.0 colors for the redesigned Home screen.
     const brandGreen = Color(0xFF075A43);
@@ -225,7 +224,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // Featured welcome banner.
+            // Featured welcome banner
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
@@ -330,157 +329,281 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 28),
 
-            // Home Screen shortcuts
+            // Campusly 4.0 quick access
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _HomeShortcut(
-                  icon: Icons.restaurant_menu,
-                  label: 'Menu',
-                  onTap: () => onTabSelected?.call(1),
+                const Text(
+                  'Explore campus',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF153F34),
+                  ),
                 ),
-                _HomeShortcut(
-                  icon: Icons.event_outlined,
-                  label: 'Events',
-                  onTap: () => onTabSelected?.call(2),
-                ),
-
-                _HomeShortcut(
-                  icon: Icons.groups_outlined,
-                  label: 'Clubs',
-                  onTap: () {
+                TextButton.icon(
+                  onPressed: () {
                     Navigator.pushNamed(context, ClubLoginScreen.routeName);
                   },
-                ),
-
-                _HomeShortcut(
-                  icon: Icons.bookmark_outline,
-                  label: 'Saved',
-                  onTap: () => onTabSelected?.call(3),
-                ),
-
-                _HomeShortcut(
-                  icon: Icons.login,
-                  label: 'Login',
-                  onTap: () {
-                    Navigator.pushNamed(context, ClubLoginScreen.routeName);
-                  },
+                  icon: const Icon(Icons.login, size: 18),
+                  label: const Text('Club login'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF153F34),
+                  ),
                 ),
               ],
             ),
 
+            const SizedBox(height: 14),
+
+            // Four columns on wider screens, two on mobile
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 12.0;
+                final columns = constraints.maxWidth < 600 ? 2 : 4;
+                final tileWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    SizedBox(
+                      width: tileWidth,
+                      child: _HomeShortcut(
+                        icon: Icons.restaurant_menu,
+                        label: 'Dining',
+                        backgroundColor: const Color(0xFFDCEEE0),
+                        foregroundColor: const Color(0xFF175638),
+                        onTap: () => onTabSelected?.call(1),
+                      ),
+                    ),
+                    SizedBox(
+                      width: tileWidth,
+                      child: _HomeShortcut(
+                        icon: Icons.calendar_month_outlined,
+                        label: 'Events',
+                        backgroundColor: const Color(0xFFDFEAFC),
+                        foregroundColor: const Color(0xFF355DA0),
+                        onTap: () => onTabSelected?.call(2),
+                      ),
+                    ),
+                    SizedBox(
+                      width: tileWidth,
+                      child: _HomeShortcut(
+                        icon: Icons.groups_outlined,
+                        label: 'Clubs',
+                        backgroundColor: const Color(0xFFEAE3FB),
+                        foregroundColor: const Color(0xFF6740A1),
+                        onTap: () {
+                          Navigator.pushNamed(
+                            context,
+                            ClubLoginScreen.routeName,
+                          );
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: tileWidth,
+                      child: _HomeShortcut(
+                        icon: Icons.bookmark_outline,
+                        label: 'Saved',
+                        backgroundColor: const Color(0xFFFCE4D4),
+                        foregroundColor: const Color(0xFFA34C2C),
+                        onTap: () => onTabSelected?.call(3),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+
             const SizedBox(height: 28),
 
-            // Cafeteria section
-            const Text(
-              "Today's Cafeteria Menu",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: primaryGreen,
-              ),
+            // Campusly 4.0 cafeteria preview.
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    "Today's Cafeteria Menu",
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF153F34),
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => onTabSelected?.call(1),
+                  icon: const Icon(Icons.arrow_outward, size: 17),
+                  label: const Text('Full menu'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF153F34),
+                  ),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 12),
-
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.asset(
-                'assets/images/cafeteria.png',
-                width: double.infinity,
-                height: 230,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-              ),
-            ),
-
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: lightGreen,
-                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFFDCEEE0),
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Fresh meals on campus',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: primaryGreen,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: const Icon(
+                          Icons.restaurant_menu,
+                          color: Color(0xFF153F34),
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Fresh meals on campus',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF153F34),
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Your daily cafeteria selection',
+                              style: TextStyle(
+                                color: Color(0xFF587566),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 20),
 
+                  // Preserve the existing Firebase loading state.
                   if (isLoadingMenu)
-                    const Text(
-                      "Loading today's menu...",
-                      style: TextStyle(color: primaryGreen),
-                    )
-                  else if (menuLoadError != null) ...[
-                    const Text(
-                      "Could not load today's menu.",
-                      style: TextStyle(color: primaryGreen),
-                    ),
-                    TextButton(
-                      onPressed: onRetryMenu,
-                      child: const Text('Try Again'),
-                    ),
-                  ] else if (todayMenu == null)
-                    const Text(
-                      'No cafeteria menu published for today yet.',
-                      style: TextStyle(color: primaryGreen),
-                    )
-                  else ...[
-                    const Text(
-                      'Lunch',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: primaryGreen,
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 19,
+                            height: 19,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF153F34),
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              "Loading today's menu...",
+                              style: TextStyle(color: Color(0xFF153F34)),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      todayMenu!.lunch.isEmpty
-                          ? 'No lunch items listed.'
-                          : todayMenu!.lunch
-                                .map((item) => item.name)
-                                .join(' • '),
-                      style: const TextStyle(color: primaryGreen),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      'Dinner',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: primaryGreen,
+                    )
+                  // Preserve error handling and the retry callback.
+                  else if (menuLoadError != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      todayMenu!.dinner.isEmpty
-                          ? 'No dinner items listed.'
-                          : todayMenu!.dinner
-                                .map((item) => item.name)
-                                .join(' • '),
-                      style: const TextStyle(color: primaryGreen),
-                    ),
-                  ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            "Could not load today's menu.",
+                            style: TextStyle(color: Color(0xFF153F34)),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: onRetryMenu,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
+                    )
+                  // No published menu is a valid empty state.
+                  else if (todayMenu == null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Text(
+                        'No cafeteria menu published for today yet.',
+                        style: TextStyle(
+                          color: Color(0xFF52695B),
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  // Display the actual menu supplied by Firebase.
+                  else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final lunchCard = _HomeMealPreviewCard(
+                          title: 'Lunch',
+                          icon: Icons.wb_sunny_outlined,
+                          iconColor: const Color(0xFFC88224),
+                          items: todayMenu!.lunch,
+                        );
 
-                  const SizedBox(height: 12),
+                        final dinnerCard = _HomeMealPreviewCard(
+                          title: 'Dinner',
+                          icon: Icons.nightlight_outlined,
+                          iconColor: const Color(0xFF5877B6),
+                          items: todayMenu!.dinner,
+                        );
 
-                  TextButton.icon(
-                    onPressed: () => onTabSelected?.call(1),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('View Full Menu'),
-                  ),
+                        if (constraints.maxWidth < 540) {
+                          return Column(
+                            children: [
+                              lunchCard,
+                              const SizedBox(height: 12),
+                              dinnerCard,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: lunchCard),
+                            const SizedBox(width: 12),
+                            Expanded(child: dinnerCard),
+                          ],
+                        );
+                      },
+                    ),
                 ],
               ),
             ),
@@ -543,38 +666,112 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _HomeShortcut extends StatelessWidget {
-  const _HomeShortcut({required this.icon, required this.label, this.onTap});
+  const _HomeShortcut({
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
-  final VoidCallback? onTap;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const primaryGreen = Color(0xFF244D43);
-    const lightGreen = Color(0xFFE5EBDD);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: lightGreen,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: primaryGreen, size: 23),
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 116,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: foregroundColor, size: 30),
+              const SizedBox(height: 12),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: foregroundColor,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeMealPreviewCard extends StatelessWidget {
+  const _HomeMealPreviewCard({
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    required this.items,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final List<MenuItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = items.isEmpty
+        ? title == 'Lunch'
+            ? 'No lunch items listed.'
+            : 'No dinner items listed.'
+        : items.map((item) => item.name).join(' • ');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                color: iconColor,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF153F34),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Text(
-            label,
-            style: const TextStyle(color: primaryGreen, fontSize: 11),
+            description,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: Color(0xFF52695B),
+            ),
           ),
         ],
       ),
     );
   }
 }
+
