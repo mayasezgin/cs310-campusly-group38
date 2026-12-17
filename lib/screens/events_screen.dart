@@ -6,6 +6,7 @@ import '../state/user_preferences.dart';
 import 'event_details_screen.dart';
 import '../theme/campusly_style.dart';
 import '../widgets/student_data_state.dart';
+import '../widgets/event_card.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({
@@ -77,9 +78,7 @@ class _EventsScreenState extends State<EventsScreen> {
     widget.userPreferences?.selectEventCategory(category);
   }
 
-  static const primaryGreen = CampuslyColors.green;
   static const cream = CampuslyColors.cream;
-  static const lightGreen = CampuslyColors.lightGreen;
 
   @override
   Widget build(BuildContext context) {
@@ -128,17 +127,39 @@ class _EventsScreenState extends State<EventsScreen> {
       return matchesSearch && matchesCategory;
     }).toList()..sort((a, b) => a.startAt.compareTo(b.startAt));
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    final horizontalPadding = screenWidth > 1160
+        ? (screenWidth - 1100) / 2
+        : 20.0;
+
     return ColoredBox(
       color: cream,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 24,
+        ),
         children: [
+          // Campusly 4.0 Events header.
+          const Text(
+            'DISCOVER YOUR CAMPUS',
+            style: TextStyle(
+              color: Color(0xFF638073),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
           const Text(
             'Campus Events',
             style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: primaryGreen,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF153F34),
             ),
           ),
 
@@ -146,10 +167,10 @@ class _EventsScreenState extends State<EventsScreen> {
 
           const Text(
             'Discover what is happening on campus.',
-            style: TextStyle(color: Colors.black54),
+            style: TextStyle(fontSize: 14, color: Color(0xFF638073)),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
           // Event search bar
           TextField(
@@ -159,13 +180,34 @@ class _EventsScreenState extends State<EventsScreen> {
                 searchQuery = value;
               });
             },
+
             decoration: InputDecoration(
               hintText: 'Search campus events...',
-              prefixIcon: const Icon(Icons.search),
+              hintStyle: const TextStyle(
+                color: Color(0xFF87958D),
+                fontSize: 14,
+              ),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF153F34)),
+              suffixIcon: searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          searchQuery = '';
+                        });
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
               filled: true,
               fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 18,
+              ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
               ),
             ),
@@ -173,39 +215,47 @@ class _EventsScreenState extends State<EventsScreen> {
 
           const SizedBox(height: 16),
 
-          // Category filters
+          // Category filters with Campusly 4.0 colors.
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 9,
+            runSpacing: 9,
             children: [
-              ChoiceChip(
-                label: const Text('All'),
-                selected: selectedCategory == null,
-                selectedColor: lightGreen,
-                onSelected: (_) => _selectCategory(null),
-              ),
-
-              for (final category in EventCategory.values)
-                ChoiceChip(
-                  label: Text(
-                    category.name[0].toUpperCase() + category.name.substring(1),
-                  ),
+              for (final category in <EventCategory?>[
+                null,
+                ...EventCategory.values,
+              ])
+                _CampuslyFilterChip(
+                  category: category,
                   selected: selectedCategory == category,
-                  selectedColor: lightGreen,
-                  onSelected: (_) => _selectCategory(category),
+                  onSelected: () => _selectCategory(category),
                 ),
             ],
           ),
 
           const SizedBox(height: 24),
 
-          const Text(
-            'Upcoming Events',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: primaryGreen,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Upcoming Events',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF153F34),
+                  ),
+                ),
+              ),
+              Text(
+                '${filteredEvents.length} '
+                '${filteredEvents.length == 1 ? 'event' : 'events'}',
+                style: const TextStyle(
+                  color: Color(0xFF638073),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(height: 12),
@@ -221,92 +271,87 @@ class _EventsScreenState extends State<EventsScreen> {
               ),
             ),
 
-          // Existing bookmark functionality
+          // Responsive event grid with persistent bookmarks.
           ListenableBuilder(
             listenable: widget.savedEvents,
             builder: (context, child) {
-              return Column(
-                children: [
-                  for (final event in filteredEvents)
-                    Card(
-                      color: Colors.white,
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => EventDetailsScreen(
-                                event: event,
-                                savedEvents: widget.savedEvents,
-                              ),
-                            ),
-                          );
-                        },
-                        title: Text(
-                          event.title,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: primaryGreen,
-                          ),
-                        ),
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 16.0;
+                  final twoColumns = constraints.maxWidth >= 700;
 
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  final cardWidth = twoColumns
+                      ? (constraints.maxWidth - gap) / 2
+                      : constraints.maxWidth;
+
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final event in filteredEvents)
+                        SizedBox(
+                          width: cardWidth,
+                          child: Stack(
                             children: [
-                              Text(
-                                '${event.startAt.day}/${event.startAt.month}/${event.startAt.year} '
-                                '• ${event.startAt.hour.toString().padLeft(2, '0')}:'
-                                '${event.startAt.minute.toString().padLeft(2, '0')}',
-                                style: const TextStyle(
-                                  color: Color(0xFF244D43),
-                                  fontWeight: FontWeight.w500,
+                              // Shared event card design.
+                              EventCard(
+                                event: event,
+                                onTap: () {
+                                  Navigator.push<void>(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (context) => EventDetailsScreen(
+                                        event: event,
+                                        savedEvents: widget.savedEvents,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              // Save or unsave without opening details.
+                              Positioned(
+                                top: 10,
+                                right: 10,
+                                child: Material(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: IconButton(
+                                    tooltip:
+                                        widget.savedEvents.isSaved(event.id)
+                                        ? 'Unsave ${event.title}'
+                                        : 'Save ${event.title}',
+                                    icon: Icon(
+                                      widget.savedEvents.isSaved(event.id)
+                                          ? Icons.bookmark
+                                          : Icons.bookmark_outline,
+                                      color: const Color(0xFF153F34),
+                                    ),
+                                    onPressed: () {
+                                      if (widget.savedEvents.isSaved(
+                                        event.id,
+                                      )) {
+                                        widget.savedEvents.unsave(event.id);
+                                      } else {
+                                        widget.savedEvents.save(event.id);
+                                      }
+                                    },
+                                  ),
                                 ),
                               ),
 
-                              const SizedBox(height: 8),
-
-                              Align(
-                                alignment: Alignment.centerLeft,
+                              // Existing event urgency indicator.
+                              Positioned(
+                                top: 73,
+                                right: 10,
                                 child: _EventUrgencyBadge(event: event),
                               ),
-
-                              const SizedBox(height: 5),
-
-                              Text(event.location),
-
-                              const SizedBox(height: 3),
-
-                              Text('Organized by ${event.organizerName}'),
                             ],
                           ),
                         ),
-
-                        trailing: IconButton(
-                          tooltip: widget.savedEvents.isSaved(event.id)
-                              ? 'Unsave ${event.title}'
-                              : 'Save ${event.title}',
-
-                          icon: Icon(
-                            widget.savedEvents.isSaved(event.id)
-                                ? Icons.bookmark
-                                : Icons.bookmark_outline,
-                            color: primaryGreen,
-                          ),
-                          onPressed: () {
-                            if (widget.savedEvents.isSaved(event.id)) {
-                              widget.savedEvents.unsave(event.id);
-                            } else {
-                              widget.savedEvents.save(event.id);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                ],
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -369,6 +414,69 @@ class _EventUrgencyBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+class _CampuslyFilterChip extends StatelessWidget {
+  const _CampuslyFilterChip({
+    required this.category,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final EventCategory? category;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    late final String label;
+    late final Color background;
+    late final Color foreground;
+
+    switch (category) {
+      case null:
+        label = 'All';
+        background = const Color(0xFFDCEEE0);
+        foreground = const Color(0xFF153F34);
+
+      case EventCategory.academic:
+        label = 'Academic';
+        background = const Color(0xFFEAE3FB);
+        foreground = const Color(0xFF6740A1);
+
+      case EventCategory.social:
+        label = 'Social';
+        background = const Color(0xFFFCE4D4);
+        foreground = const Color(0xFFA34C2C);
+
+      case EventCategory.sports:
+        label = 'Sports';
+        background = const Color(0xFFE6F4B5);
+        foreground = const Color(0xFF476B20);
+
+      case EventCategory.clubs:
+        label = 'Clubs';
+        background = const Color(0xFFDFEAFC);
+        foreground = const Color(0xFF355DA0);
+    }
+
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      backgroundColor: background,
+      selectedColor: foreground,
+      showCheckmark: false,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : foreground,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     );
   }
 }
