@@ -154,7 +154,7 @@ void main() {
     );
   });
 
-  testWidgets('View Full Menu selects the Cafeteria tab', (tester) async {
+  testWidgets('Full menu selects the Cafeteria tab', (tester) async {
     int? selectedTab;
 
     await showHome(
@@ -165,7 +165,7 @@ void main() {
       },
     );
 
-    final menuButton = find.text('View Full Menu');
+    final menuButton = find.text('Full menu');
 
     await tester.ensureVisible(menuButton);
     await tester.pumpAndSettle();
