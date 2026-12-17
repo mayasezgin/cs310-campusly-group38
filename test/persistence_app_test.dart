@@ -99,16 +99,12 @@ void main() {
       // The details screen shows the same state and can remove it.
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
+
       final remove = find.text('Remove Saved Event');
-      await tester.scrollUntilVisible(
-        remove,
-        200,
-        scrollable: find.descendant(
-          of: find.byType(EventDetailsScreen),
-          matching: find.byType(Scrollable),
-        ),
-      );
+      await tester.ensureVisible(remove);
+      await tester.pumpAndSettle();
       await tester.tap(remove);
+
       await tester.pumpAndSettle();
       expect(find.text("I'm Going / Save Event"), findsOneWidget);
       expect(await storedValue(savedKey), isEmpty);
