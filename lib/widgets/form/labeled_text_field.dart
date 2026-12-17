@@ -94,7 +94,7 @@ InputDecoration campuslyInputDecoration(
   final colors = Theme.of(context).colorScheme;
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.md + 2),
         borderSide: BorderSide(color: color, width: width),
       );
 
@@ -102,10 +102,10 @@ InputDecoration campuslyInputDecoration(
     hintText: hintText,
     suffixIcon: suffixIcon,
     filled: true,
-    fillColor: colors.surface,
+    fillColor: Colors.white,
     contentPadding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.md,
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md + 2,
     ),
     border: border(colors.outlineVariant),
     enabledBorder: border(colors.outlineVariant),

@@ -7,6 +7,7 @@ import '../../state/club_auth_provider.dart';
 import '../../state/event_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/club_theme.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../widgets/club_event_card.dart';
@@ -34,7 +35,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
         settings: const RouteSettings(name: AddEventScreen.routeName),
-        builder: (_) => AddEventScreen(event: event),
+        builder: (_) => ClubTheme(child: AddEventScreen(event: event)),
       ),
     );
   }
@@ -110,7 +111,6 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final account = context
         .select<ClubAuthProvider, ({String uid, String name})?>(
           (auth) => auth.account == null
@@ -123,6 +123,8 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
         : provider.eventsOwnedBy(account.uid);
     final isLoaded = !provider.isLoading && !provider.hasError;
     final count = events.length;
+    final now = DateTime.now();
+    final upcoming = events.where((e) => e.endAt.isAfter(now)).length;
 
     return Scaffold(
       body: SafeArea(
@@ -140,41 +142,23 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                     ),
                     sliver: SliverList.list(
                       children: [
-                        Text(
-                          'Club Dashboard',
-                          style: AppTextStyles.screenTitle(context),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Campusly · Club account',
-                          style: AppTextStyles.caption(context),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          decoration: BoxDecoration(
-                            color: colors.secondaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Welcome back,',
-                                style: AppTextStyles.caption(context),
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                account?.name ?? 'Your Club',
-                                style: AppTextStyles.sectionTitle(context),
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                'Bring your campus community together.',
-                                style: AppTextStyles.caption(context),
-                              ),
-                            ],
-                          ),
+                        ClubHero(
+                          eyebrow: 'Welcome back',
+                          title: account?.name ?? 'Your Club',
+                          subtitle: 'Bring your campus community together.',
+                          child: isLoaded
+                              ? Wrap(
+                                  spacing: AppSpacing.sm,
+                                  runSpacing: AppSpacing.sm,
+                                  children: [
+                                    _HeroStat(value: count, label: 'published'),
+                                    _HeroStat(
+                                      value: upcoming,
+                                      label: 'upcoming',
+                                    ),
+                                  ],
+                                )
+                              : null,
                         ),
                         const SizedBox(height: AppSpacing.xl),
                         Row(
@@ -283,6 +267,42 @@ class _EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A number with a label on the hero, such as "3 published".
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.value, required this.label});
+
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: ClubPalette.accent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$value ',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            TextSpan(text: label),
+          ],
+        ),
+        style: AppTextStyles.caption(
+          context,
+        )?.copyWith(color: ClubPalette.primary, fontWeight: FontWeight.w600),
       ),
     );
   }
