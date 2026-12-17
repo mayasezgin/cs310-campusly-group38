@@ -1,17 +1,27 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/sample_menus.dart';
 import '../models/menu.dart';
 import '../theme/campusly_style.dart';
+import '../widgets/student_data_state.dart';
 
 const forestGreen = CampuslyColors.green;
 const cream = CampuslyColors.cream;
 const lightGreen = CampuslyColors.lightGreen;
 
-
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key});
+  const MenuScreen({
+    super.key,
+    this.menus,
+    this.isLoading = false,
+    this.loadError,
+    this.onRetry,
+  });
+
+  final List<Menu>? menus;
+  final bool isLoading;
+  final String? loadError;
+  final VoidCallback? onRetry;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -22,8 +32,37 @@ class _MenuScreenState extends State<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final menus = sampleMenus();
-    final today = menus.first.date;
+    if (widget.isLoading) {
+      return const ColoredBox(
+        color: cream,
+        child: StudentDataStateView.loading(
+          message: 'Loading cafeteria menu...',
+        ),
+      );
+    }
+
+    if (widget.loadError != null) {
+      return ColoredBox(
+        color: cream,
+        child: StudentDataStateView.error(
+          message: 'Could not load cafeteria menu.',
+          onRetry: widget.onRetry,
+        ),
+      );
+    }
+
+    final menus = widget.menus ?? sampleMenus();
+
+    if (menus.isEmpty) {
+      return const ColoredBox(
+        color: cream,
+        child: StudentDataStateView.empty(
+          message: 'No cafeteria menu available yet.',
+        ),
+      );
+    }
+
+    final today = DateTime.now();
 
     final dates = List.generate(
       7,
@@ -40,9 +79,7 @@ class _MenuScreenState extends State<MenuScreen> {
       }
     }
 
-    const weekdays = [
-      'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
-    ];
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return ColoredBox(
       color: cream,
@@ -73,8 +110,7 @@ class _MenuScreenState extends State<MenuScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: dates.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final date = dates[index];
                 final selected = selectedDay == index;
@@ -100,9 +136,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           weekdays[date.weekday - 1],
                           style: TextStyle(
                             fontSize: 12,
-                            color: selected
-                                ? Colors.white
-                                : forestGreen,
+                            color: selected ? Colors.white : forestGreen,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -111,9 +145,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: selected
-                                ? Colors.white
-                                : forestGreen,
+                            color: selected ? Colors.white : forestGreen,
                           ),
                         ),
                       ],
@@ -168,8 +200,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
             const SizedBox(height: 10),
 
-            for (final item in selectedMenu.lunch)
-              _MealCard(item: item),
+            for (final item in selectedMenu.lunch) _MealCard(item: item),
 
             const SizedBox(height: 24),
 
@@ -184,8 +215,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
             const SizedBox(height: 10),
 
-            for (final item in selectedMenu.dinner)
-              _MealCard(item: item),
+            for (final item in selectedMenu.dinner) _MealCard(item: item),
           ],
         ],
       ),
@@ -205,9 +235,7 @@ class _MealCard extends StatelessWidget {
       color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -216,10 +244,7 @@ class _MealCard extends StatelessWidget {
               width: 65,
               child: Text(
                 item.category,
-                style: const TextStyle(
-                  color: Colors.black54,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
               ),
             ),
             const SizedBox(width: 12),

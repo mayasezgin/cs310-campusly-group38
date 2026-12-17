@@ -5,6 +5,9 @@ import '../state/saved_events.dart';
 import 'event_details_screen.dart';
 import 'club/club_login_screen.dart';
 import '../theme/campusly_style.dart';
+import '../models/event.dart';
+import '../widgets/student_data_state.dart';
+import '../models/menu.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -12,17 +15,36 @@ class HomeScreen extends StatelessWidget {
     this.onTabSelected,
     required this.savedEvents,
     this.onSearchSubmitted,
+    this.events,
+    this.isLoadingEvents = false,
+    this.eventsLoadError,
+    this.onRetryEvents,
+    this.todayMenu,
+    this.isLoadingMenu = false,
+    this.menuLoadError,
+    this.onRetryMenu,
   });
 
   final ValueChanged<int>? onTabSelected;
   final SavedEvents savedEvents;
   final ValueChanged<String>? onSearchSubmitted;
+  final List<Event>? events;
+  final bool isLoadingEvents;
+  final String? eventsLoadError;
+  final VoidCallback? onRetryEvents;
+  final Menu? todayMenu;
+  final bool isLoadingMenu;
+  final String? menuLoadError;
+  final VoidCallback? onRetryMenu;
 
   @override
   Widget build(BuildContext context) {
     const primaryGreen = CampuslyColors.green;
     const backgroundCream = CampuslyColors.cream;
     const lightGreen = CampuslyColors.lightGreen;
+
+    final upcomingEvents = (events ?? sampleEvents()).toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
     return Container(
       color: backgroundCream,
@@ -176,10 +198,10 @@ class HomeScreen extends StatelessWidget {
                 color: lightGreen,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Fresh meals on campus',
                     style: TextStyle(
                       fontSize: 17,
@@ -187,14 +209,77 @@ class HomeScreen extends StatelessWidget {
                       color: primaryGreen,
                     ),
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Lunch and dinner menus will appear here.',
-                    style: TextStyle(color: primaryGreen),
+
+                  const SizedBox(height: 12),
+
+                  if (isLoadingMenu)
+                    const Text(
+                      "Loading today's menu...",
+                      style: TextStyle(color: primaryGreen),
+                    )
+                  else if (menuLoadError != null) ...[
+                    const Text(
+                      "Could not load today's menu.",
+                      style: TextStyle(color: primaryGreen),
+                    ),
+                    TextButton(
+                      onPressed: onRetryMenu,
+                      child: const Text('Try Again'),
+                    ),
+                  ] else if (todayMenu == null)
+                    const Text(
+                      'No cafeteria menu published for today yet.',
+                      style: TextStyle(color: primaryGreen),
+                    )
+                  else ...[
+                    const Text(
+                      'Lunch',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: primaryGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      todayMenu!.lunch.isEmpty
+                          ? 'No lunch items listed.'
+                          : todayMenu!.lunch
+                                .map((item) => item.name)
+                                .join(' • '),
+                      style: const TextStyle(color: primaryGreen),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    const Text(
+                      'Dinner',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: primaryGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      todayMenu!.dinner.isEmpty
+                          ? 'No dinner items listed.'
+                          : todayMenu!.dinner
+                                .map((item) => item.name)
+                                .join(' • '),
+                      style: const TextStyle(color: primaryGreen),
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+
+                  TextButton.icon(
+                    onPressed: () => onTabSelected?.call(1),
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('View Full Menu'),
                   ),
                 ],
               ),
             ),
+
             // Upcoming Events section
             const SizedBox(height: 28),
 
@@ -209,28 +294,42 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            ...sampleEvents()
-                .take(2)
-                .map(
-                  (event) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (context) => EventDetailsScreen(
-                              event: event,
-                              savedEvents: savedEvents,
+            if (isLoadingEvents)
+              const StudentDataStateView.loading(
+                message: 'Loading upcoming events...',
+              )
+            else if (eventsLoadError != null)
+              StudentDataStateView.error(
+                message: 'Could not load upcoming events.',
+                onRetry: onRetryEvents,
+              )
+            else if (upcomingEvents.isEmpty)
+              const StudentDataStateView.empty(
+                message: 'No upcoming events available yet.',
+              )
+            else
+              ...upcomingEvents
+                  .take(2)
+                  .map(
+                    (event) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (context) => EventDetailsScreen(
+                                event: event,
+                                savedEvents: savedEvents,
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                      child: EventCard(event: event),
+                          );
+                        },
+                        child: EventCard(event: event),
+                      ),
                     ),
                   ),
-                ),
           ],
         ),
       ),

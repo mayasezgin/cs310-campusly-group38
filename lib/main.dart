@@ -151,6 +151,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     final savedEvents = context.read<SavedEvents>();
     final userPreferences = context.read<UserPreferences>();
     final events = context.watch<EventProvider>();
+    final menuProvider = context.watch<MenuProvider>();
 
     return Scaffold(
       body: SafeArea(
@@ -161,17 +162,35 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               onTabSelected: _selectTab,
               savedEvents: savedEvents,
               onSearchSubmitted: _searchFromHome,
+              events: events.upcomingEvents,
+              isLoadingEvents: events.isLoading,
+              eventsLoadError: events.errorMessage,
+              onRetryEvents: events.retry,
+              todayMenu: menuProvider.menuFor(DateTime.now()),
+              isLoadingMenu: menuProvider.isLoading,
+              menuLoadError: menuProvider.errorMessage,
+              onRetryMenu: menuProvider.retry,
             ),
-            const MenuScreen(),
+
+            MenuScreen(
+              menus: menuProvider.menus,
+              isLoading: menuProvider.isLoading,
+              loadError: menuProvider.errorMessage,
+              onRetry: menuProvider.retry,
+            ),
+
             EventsScreen(
               events: events.upcomingEvents,
               savedEvents: savedEvents,
               userPreferences: userPreferences,
               homeSearchQuery: _homeSearchQuery,
               searchRequestId: _searchRequestId,
+              isLoading: events.isLoading,
+              loadError: events.errorMessage,
+              onRetry: events.retry,
             ),
+
             SavedScreen(
-              // All events, so a saved event stays listed after it ends.
               events: events.events,
               savedEvents: savedEvents,
               onExploreEvents: () => _selectTab(_eventsTabIndex),
