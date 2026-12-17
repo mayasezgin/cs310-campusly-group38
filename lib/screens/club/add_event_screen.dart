@@ -7,6 +7,7 @@ import '../../state/club_auth_provider.dart';
 import '../../state/event_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/club_theme.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../utils/validators.dart';
@@ -234,7 +235,12 @@ class _AddEventScreenState extends State<AddEventScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Event' : 'Create New Event'),
+        title: Text(
+          _isEditing ? 'Edit Event' : 'Create New Event',
+          style: AppTextStyles.sectionTitle(
+            context,
+          )?.copyWith(color: ClubPalette.primary, fontWeight: FontWeight.w700),
+        ),
       ),
       body: SafeArea(
         child: Column(
@@ -253,6 +259,18 @@ class _AddEventScreenState extends State<AddEventScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                          _isEditing
+                              ? 'UPDATE YOUR EVENT'
+                              : 'PUBLISH TO CAMPUS',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: ClubPalette.muted,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.4,
+                              ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           'All fields are required.',
                           style: AppTextStyles.caption(context),
@@ -331,7 +349,27 @@ class _AddEventScreenState extends State<AddEventScreen> {
                               for (final category in EventCategory.values)
                                 DropdownMenuItem(
                                   value: category,
-                                  child: Text(categoryLabel(category)),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 14,
+                                        height: 14,
+                                        decoration: BoxDecoration(
+                                          color: ClubPalette.category(
+                                            category,
+                                          ).background,
+                                          border: Border.all(
+                                            color: ClubPalette.category(
+                                              category,
+                                            ).foreground,
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Text(categoryLabel(category)),
+                                    ],
+                                  ),
                                 ),
                             ],
                             onChanged: (value) =>

@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/club_theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
@@ -64,7 +65,6 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final isBusy = context.select<ClubAuthProvider, bool>((a) => a.isBusy);
 
     return Scaffold(
@@ -83,22 +83,10 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Campusly',
-                    style: AppTextStyles.screenTitle(
-                      context,
-                    )?.copyWith(color: colors.primary),
-                  ),
-                  Text(
-                    'Your campus, connected.',
-                    style: AppTextStyles.caption(context),
-                  ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  Text('Club Login', style: AppTextStyles.screenTitle(context)),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Manage your campus events',
-                    style: AppTextStyles.body(context),
+                  const ClubHero(
+                    eyebrow: 'Campusly · Club space',
+                    title: 'Club Login',
+                    subtitle: 'Manage your campus events',
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   LabeledTextField(
