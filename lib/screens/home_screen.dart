@@ -39,7 +39,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryGreen = CampuslyColors.green;
     const backgroundCream = CampuslyColors.cream;
 
     // Campusly 4.0 colors for the redesigned Home screen.
@@ -608,19 +607,33 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
-            // Upcoming Events section
-            const SizedBox(height: 28),
+            // Campusly 4.0 upcoming events section.
+            const SizedBox(height: 30),
 
-            const Text(
-              'Upcoming Events',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: primaryGreen,
-              ),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Happening on campus',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF153F34),
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => onTabSelected?.call(2),
+                  icon: const Icon(Icons.arrow_outward, size: 17),
+                  label: const Text('See all'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF153F34),
+                  ),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             if (isLoadingEvents)
               const StudentDataStateView.loading(
@@ -636,28 +649,40 @@ class HomeScreen extends StatelessWidget {
                 message: 'No upcoming events available yet.',
               )
             else
-              ...upcomingEvents
-                  .take(2)
-                  .map(
-                    (event) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (context) => EventDetailsScreen(
-                                event: event,
-                                savedEvents: savedEvents,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 14.0;
+                  final twoColumns = constraints.maxWidth >= 700;
+
+                  final cardWidth = twoColumns
+                      ? (constraints.maxWidth - gap) / 2
+                      : constraints.maxWidth;
+
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: upcomingEvents.take(2).map((event) {
+                      return SizedBox(
+                        width: cardWidth,
+                        child: EventCard(
+                          event: event,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (context) => EventDetailsScreen(
+                                  event: event,
+                                  savedEvents: savedEvents,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                        child: EventCard(event: event),
-                      ),
-                    ),
-                  ),
+                            );
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
           ],
         ),
       ),
