@@ -2,35 +2,103 @@ rules_version = '2';
 
 // Campusly security rules.
 //
-// - Students use the app without an account, so events and menus are
-//   publicly readable.
-// - Clubs sign in with Firebase Authentication (email and password). A club
-//   with a verified email can publish events under its own UID and edit or
-//   delete only those. Until the email is verified it can't write anything.
-// - Club emails and names live only in Firebase Authentication, never in
-//   Firestore, so no private account data is readable here.
+// Accounts and roles
+// - Everyone can read events, menus, showcases and collaborations without an
+//   account.
+// - Accounts sign in with Firebase Authentication (email and password). Each
+//   one has a profile in users/{uid} with its name and role, "student" or
+//   "club". The profile is created once, right after sign-up (or at the
+//   first login of a club that signed up before profiles existed), and never
+//   changes afterwards, so nobody can switch roles.
+// - Writing anything except one's own profile needs a verified email. The
+//   app refreshes the ID token after verifying, so the claim is up to date.
+// - Only verified clubs with a club profile create, edit and delete events,
+//   and only their own. An account without a profile (such as a club that
+//   signed up before profiles existed) can't write events until it creates
+//   one; see docs/club_account_migration.md.
+// - Students post showcases and collaborations, and send collaboration
+//   requests. Only the author of a post can edit or delete it.
+// - Profiles hold no email address, and only their owner can read them.
+//   Posts copy the author's profile name, and the rules check that copy.
 // - Menus are published from the Firebase Console, which bypasses these
 //   rules, so the app can never write them.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // A signed-in club account (email and password, not anonymous).
-    function isClub() {
+    // Accounts ---------------------------------------------------------------
+
+    // A signed-in account with email and password (not anonymous).
+    function isPasswordAccount() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password';
     }
 
-    // A club that has opened the link in its verification email. The app
-    // refreshes the ID token after verifying, so the claim is up to date.
-    function isVerifiedClub() {
-      return isClub() && request.auth.token.email_verified == true;
+    // An account that has opened the link in its verification email.
+    function isVerifiedAccount() {
+      return isPasswordAccount() && request.auth.token.email_verified == true;
     }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // The signed-in account's profile. Fails (and denies) without a profile.
+    function profile() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    function hasProfileRole(role) {
+      return exists(userPath(request.auth.uid)) && profile().role == role;
+    }
+
+    function isVerifiedStudent() {
+      return isVerifiedAccount() && hasProfileRole('student');
+    }
+
+    // A verified account with a club profile in users/{uid}.
+    function isVerifiedClub() {
+      return isVerifiedAccount() && hasProfileRole('club');
+    }
+
+    // Field checks -----------------------------------------------------------
 
     function isText(value, minSize, maxSize) {
       return value is string && value.size() >= minSize && value.size() <= maxSize;
     }
 
-    // The event data contract, shared with lib/models/event.dart.
+    // A list of up to 10 non-empty strings of at most maxSize characters.
+    function isTextList(value, maxItems, maxSize) {
+      return value is list && value.size() <= maxItems && value.size() <= 10
+        && (value.size() <= 0 || isText(value[0], 1, maxSize))
+        && (value.size() <= 1 || isText(value[1], 1, maxSize))
+        && (value.size() <= 2 || isText(value[2], 1, maxSize))
+        && (value.size() <= 3 || isText(value[3], 1, maxSize))
+        && (value.size() <= 4 || isText(value[4], 1, maxSize))
+        && (value.size() <= 5 || isText(value[5], 1, maxSize))
+        && (value.size() <= 6 || isText(value[6], 1, maxSize))
+        && (value.size() <= 7 || isText(value[7], 1, maxSize))
+        && (value.size() <= 8 || isText(value[8], 1, maxSize))
+        && (value.size() <= 9 || isText(value[9], 1, maxSize));
+    }
+
+    // Null, or an http(s) web address.
+    function isOptionalLink(value) {
+      return value == null
+        || (isText(value, 1, 2048) && value.matches('https?://[^\\s]+'));
+    }
+
+    // The data contracts below are shared with the models in lib/models/.
+
+    // lib/models/user_profile.dart
+    function isValidProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'name', 'role'])
+        && data.keys().hasOnly(['uid', 'name', 'role'])
+        && data.uid == uid
+        && isText(data.name, 1, 60)
+        && data.role in ['student', 'club'];
+    }
+
+    // lib/models/event.dart
     function isValidEvent(data) {
       return data.keys().hasAll([
           'title', 'description', 'startAt', 'endAt', 'location', 'category',
@@ -53,6 +121,99 @@ service cloud.firestore {
         && data.updatedAt is timestamp
         && (data.get('imagePathOrUrl', null) == null
           || isText(data.imagePathOrUrl, 1, 2048));
+    }
+
+    // lib/models/showcase.dart
+    function isValidShowcase(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'tags', 'authorId', 'authorName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'tags', 'projectUrl', 'imageUrl', 'authorId',
+          'authorName', 'createdAt', 'updatedAt'
+        ])
+        && isText(data.title, 1, 80)
+        && isText(data.description, 1, 1000)
+        && isTextList(data.tags, 5, 24)
+        && isOptionalLink(data.get('projectUrl', null))
+        && isOptionalLink(data.get('imageUrl', null))
+        && data.authorId is string
+        && isText(data.authorName, 1, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // lib/models/collaboration.dart
+    function isValidCollaboration(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'skills', 'maxCollaborators',
+          'collaboratorIds', 'status', 'ownerId', 'ownerName', 'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'skills', 'maxCollaborators',
+          'collaboratorIds', 'status', 'ownerId', 'ownerName', 'createdAt',
+          'updatedAt'
+        ])
+        && isText(data.title, 1, 80)
+        && isText(data.description, 1, 1000)
+        && isTextList(data.skills, 10, 30)
+        && data.maxCollaborators is int
+        && data.maxCollaborators >= 1
+        && data.maxCollaborators <= 10
+        && data.collaboratorIds is list
+        && data.collaboratorIds.size() <= data.maxCollaborators
+        && data.status in ['open', 'closed']
+        && data.ownerId is string
+        && isText(data.ownerName, 1, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // lib/models/collaboration_request.dart
+    function isValidRequest(data) {
+      return data.keys().hasAll([
+          'collaborationId', 'collaborationTitle', 'ownerId', 'requesterId',
+          'requesterName', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'collaborationId', 'collaborationTitle', 'ownerId', 'requesterId',
+          'requesterName', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.collaborationId is string
+        && isText(data.collaborationTitle, 1, 80)
+        && data.ownerId is string
+        && data.requesterId is string
+        && isText(data.requesterName, 1, 60)
+        && isText(data.message, 0, 500)
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function collaborationPath(collaborationId) {
+      return /databases/$(database)/documents/collaborations/$(collaborationId);
+    }
+
+    function requestPath(collaborationId, requesterId) {
+      return /databases/$(database)/documents/collaborationRequests/$(collaborationId + '_' + requesterId);
+    }
+
+    // Collections ------------------------------------------------------------
+
+    match /users/{userId} {
+      // A profile holds a name and a role, and only its owner reads it.
+      // Reading a missing profile is allowed, so the app can check for one.
+      allow get: if isPasswordAccount() && request.auth.uid == userId;
+
+      // Created once, before the email is verified (right after sign-up).
+      allow create: if isPasswordAccount()
+        && request.auth.uid == userId
+        && isValidProfile(request.resource.data, userId);
+
+      // The role can never change, so nothing about a profile can.
+      allow update, delete: if false;
     }
 
     match /events/{eventId} {
@@ -82,6 +243,141 @@ service cloud.firestore {
     match /menus/{menuId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    match /showcases/{showcaseId} {
+      allow read: if true;
+
+      // Posted under the student's own UID and profile name, with server
+      // timestamps.
+      allow create: if isVerifiedStudent()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName == profile().name
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidShowcase(request.resource.data);
+
+      // Only the author edits, and the author and creation time stay.
+      allow update: if isVerifiedStudent()
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.authorName == resource.data.authorName
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && isValidShowcase(request.resource.data);
+
+      allow delete: if isVerifiedStudent()
+        && resource.data.authorId == request.auth.uid;
+    }
+
+    match /collaborations/{collaborationId} {
+      // Adding one collaborator, whose pending request is accepted in the
+      // same transaction. Nothing else may change in that write.
+      function addsAcceptedCollaborator() {
+        let before = resource.data.collaboratorIds;
+        let after = request.resource.data.collaboratorIds;
+        let added = after[after.size() - 1];
+        return after.size() == before.size() + 1
+          && after.removeAll([added]) == before
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['collaboratorIds', 'updatedAt'])
+          && get(requestPath(collaborationId, added)).data.status == 'pending'
+          && getAfter(requestPath(collaborationId, added)).data.status == 'accepted';
+      }
+
+      allow read: if true;
+
+      // A new post is open, has no collaborators yet, and is posted under the
+      // student's own UID and profile name, with server timestamps.
+      allow create: if isVerifiedStudent()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerName == profile().name
+        && request.resource.data.status == 'open'
+        && request.resource.data.collaboratorIds == []
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidCollaboration(request.resource.data);
+
+      // Only the owner edits. Collaborators change only by accepting a
+      // request, and the owner and creation time stay.
+      allow update: if isVerifiedStudent()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.ownerName == resource.data.ownerName
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && isValidCollaboration(request.resource.data)
+        && (request.resource.data.collaboratorIds == resource.data.collaboratorIds
+          || addsAcceptedCollaborator());
+
+      allow delete: if isVerifiedStudent()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // The document ID is <collaborationId>_<requesterId>, so a student can
+    // send only one request per collaboration.
+    match /collaborationRequests/{requestId} {
+      function isParticipant(data) {
+        return data.requesterId == request.auth.uid
+          || data.ownerId == request.auth.uid;
+      }
+
+      // The requester can join: the collaboration is open, has room, isn't
+      // theirs, and the request copies its owner and title.
+      function canJoin(data) {
+        let collaboration = get(collaborationPath(data.collaborationId)).data;
+        return collaboration.status == 'open'
+          && collaboration.ownerId == data.ownerId
+          && collaboration.ownerId != request.auth.uid
+          && collaboration.title == data.collaborationTitle
+          && !(request.auth.uid in collaboration.collaboratorIds)
+          && collaboration.collaboratorIds.size() < collaboration.maxCollaborators;
+      }
+
+      // Accepting adds the requester to the collaboration in the same
+      // transaction (see addsAcceptedCollaborator above).
+      function joinsCollaboration(data) {
+        let path = collaborationPath(data.collaborationId);
+        return !(data.requesterId in get(path).data.collaboratorIds)
+          && data.requesterId in getAfter(path).data.collaboratorIds;
+      }
+
+      // Only the requester and the owner read a request. Reading a missing
+      // request is allowed, so the app can check for an existing one.
+      allow get: if isPasswordAccount()
+        && (resource == null || isParticipant(resource.data));
+      // Queries must filter on requesterId or ownerId == the signed-in UID.
+      allow list: if isPasswordAccount() && isParticipant(resource.data);
+
+      allow create: if isVerifiedStudent()
+        && requestId == request.resource.data.collaborationId + '_' + request.auth.uid
+        && isValidRequest(request.resource.data)
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.requesterName == profile().name
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(collaborationPath(request.resource.data.collaborationId))
+        && canJoin(request.resource.data);
+
+      // The owner answers a pending request once; only the status changes.
+      allow update: if isVerifiedStudent()
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == 'declined'
+          || (request.resource.data.status == 'accepted'
+            && joinsCollaboration(resource.data)));
+
+      // The requester withdraws a pending request, and the owner deletes the
+      // requests of a collaboration they delete.
+      allow delete: if isVerifiedStudent()
+        && ((resource.data.requesterId == request.auth.uid
+            && resource.data.status == 'pending')
+          || (resource.data.ownerId == request.auth.uid
+            && !existsAfter(collaborationPath(resource.data.collaborationId))));
     }
 
     // Everything else is denied (this is also Firestore's default).
