@@ -131,7 +131,17 @@ void main() {
       expect(find.text('Description is required.'), findsOneWidget);
 
       await tester.enterText(field('Project Link (optional)'), 'github.com');
-      await tester.tap(find.text('Share Project'));
+
+      // Clear the validation SnackBar from the first submission.
+      // It can cover the fixed Share Project button.
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ShowcaseFormScreen)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+
+      final submitButton = find.text('Share Project');
+      expect(submitButton.hitTestable(), findsOneWidget);
+      await tester.tap(submitButton);
       await tester.pumpAndSettle();
       expect(
         find.text('Links must start with http:// or https://'),
