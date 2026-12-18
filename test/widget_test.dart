@@ -17,10 +17,26 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_event_repository.dart';
 import 'fakes/fake_menu_repository.dart';
 
+import 'package:campusly/screens/showcase_screen.dart';
+import 'package:campusly/state/club_auth_provider.dart';
+import 'package:campusly/state/community_providers.dart';
+
+import 'fakes/community_fixtures.dart';
+import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_collaboration_repository.dart';
+import 'fakes/fake_showcase_repository.dart';
+
 /// The app with the shared providers from main.dart, backed by in-memory
 /// repositories instead of Firestore.
 Widget campuslyApp({FakeEventRepository? events}) => MultiProvider(
   providers: [
+    ChangeNotifierProvider<ClubAuthProvider>(
+      create: (_) => ClubAuthProvider(FakeAuthService(signedIn: studentAda)),
+    ),
+    ...communityProviders(
+      showcases: FakeShowcaseRepository([]),
+      collaborations: FakeCollaborationRepository(collaborations: []),
+    ),
     ChangeNotifierProvider(create: (_) => SavedEvents()),
     ChangeNotifierProvider(create: (_) => UserPreferences()),
     ChangeNotifierProvider(
@@ -43,6 +59,7 @@ void main() {
       'Menu': MenuScreen,
       'Events': EventsScreen,
       'Saved': SavedScreen,
+      'Community': ShowcaseScreen,
     };
 
     void expectVisibleScreen(String selectedTab) {
@@ -56,7 +73,7 @@ void main() {
 
     expectVisibleScreen('Home');
 
-    for (final label in ['Menu', 'Events', 'Saved', 'Home']) {
+    for (final label in ['Menu', 'Events', 'Saved', 'Community', 'Home']) {
       final destination = find.widgetWithText(NavigationDestination, label);
       await tester.tap(destination);
       await tester.pumpAndSettle();

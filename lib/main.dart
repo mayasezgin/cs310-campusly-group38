@@ -13,6 +13,7 @@ import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/saved_screen.dart';
+import 'screens/showcase_screen.dart';
 import 'services/firebase_auth_service.dart';
 import 'services/preferences_service.dart';
 import 'state/club_auth_provider.dart';
@@ -208,6 +209,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               loadError: events.errorMessage,
               onRetry: events.retry,
             ),
+            const ShowcaseScreen(),
           ],
         ),
       ),
@@ -227,6 +229,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
           NavigationDestination(
             icon: Icon(Icons.bookmark_outline),
             label: 'Saved',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            label: 'Community',
           ),
         ],
       ),

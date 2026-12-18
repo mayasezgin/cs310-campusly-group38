@@ -16,6 +16,14 @@ import 'fakes/fake_event_repository.dart';
 import 'fakes/fake_menu_repository.dart';
 import 'fakes/fake_preferences.dart';
 
+import 'package:campusly/state/club_auth_provider.dart';
+import 'package:campusly/state/community_providers.dart';
+
+import 'fakes/community_fixtures.dart';
+import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_collaboration_repository.dart';
+import 'fakes/fake_showcase_repository.dart';
+
 const savedKey = PreferenceKeys.savedEventIds;
 const categoryKey = PreferenceKeys.selectedEventCategory;
 
@@ -26,6 +34,14 @@ Widget persistentApp(
   FakeEventRepository? events,
 }) => MultiProvider(
   providers: [
+    // Community providers required by the new Community tab.
+    ChangeNotifierProvider<ClubAuthProvider>(
+      create: (_) => ClubAuthProvider(FakeAuthService(signedIn: studentAda)),
+    ),
+    ...communityProviders(
+      showcases: FakeShowcaseRepository([]),
+      collaborations: FakeCollaborationRepository(collaborations: []),
+    ),
     ChangeNotifierProvider(
       create: (_) => SavedEvents(preferences: preferences),
     ),
