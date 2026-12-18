@@ -25,6 +25,8 @@ import 'fakes/community_fixtures.dart';
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_collaboration_repository.dart';
 import 'fakes/fake_showcase_repository.dart';
+import 'package:campusly/screens/community_discovery_screen.dart';
+import 'package:campusly/screens/collaboration_screen.dart';
 
 /// The app with the shared providers from main.dart, backed by in-memory
 /// repositories instead of Firestore.
@@ -59,7 +61,7 @@ void main() {
       'Menu': MenuScreen,
       'Events': EventsScreen,
       'Saved': SavedScreen,
-      'Community': ShowcaseScreen,
+      'Community': CommunityDiscoveryScreen,
     };
 
     void expectVisibleScreen(String selectedTab) {
@@ -174,5 +176,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Chess Night'), findsOneWidget);
+  });
+
+  testWidgets('Community switches between Showcase and Collaborate', (
+    tester,
+  ) async {
+    await tester.pumpWidget(campuslyApp());
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Community'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CommunityDiscoveryScreen), findsOneWidget);
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+
+    await tester.tap(find.text('Collaborate'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CollaborationScreen), findsOneWidget);
+    expect(find.byType(ShowcaseScreen), findsNothing);
+
+    await tester.tap(find.text('Showcase'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+    expect(find.byType(CollaborationScreen), findsNothing);
   });
 }

@@ -14,7 +14,6 @@ import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/saved_screen.dart';
-import 'screens/showcase_screen.dart';
 import 'services/firebase_auth_service.dart';
 import 'services/preferences_service.dart';
 import 'state/club_auth_provider.dart';
@@ -25,6 +24,7 @@ import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
 import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
+import 'screens/community_discovery_screen.dart';
 
 const campusGreen = CampuslyColors.green;
 const campusCream = CampuslyColors.cream;
@@ -211,7 +211,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               loadError: events.errorMessage,
               onRetry: events.retry,
             ),
-            const ShowcaseScreen(),
+            const CommunityDiscoveryScreen(),
 
             // Account, saved events and Community shortcuts. Built only
             // while the tab is open, since it listens to several providers.
