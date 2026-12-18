@@ -85,4 +85,16 @@ Java. Run it from the repository root:
 firebase emulators:exec --only firestore --project demo-campusly "node tool/firestore_rules_test.mjs"
 ```
 
-It prints one line per check and exits with code 1 if any check fails.
+It prints one line per check and exits with code 1 if any check fails. The
+checks cover events, menus, user profiles and roles, Student Showcase posts,
+Project Collaboration posts and collaboration requests.
+
+## Community Data Layer
+
+The providers, repositories and models behind the Student Showcase and
+Project Collaboration screens are documented in
+[docs/community_api.md](docs/community_api.md).
+
+Club accounts need a club profile in `users/{uid}` to manage events. Steps
+for club accounts created before profiles existed are in
+[docs/club_account_migration.md](docs/club_account_migration.md).

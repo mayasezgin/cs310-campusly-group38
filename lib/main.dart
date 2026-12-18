@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 
+import 'repositories/firestore_collaboration_repository.dart';
 import 'repositories/firestore_event_repository.dart';
 import 'repositories/firestore_menu_repository.dart';
+import 'repositories/firestore_showcase_repository.dart';
 import 'routes/club_routes.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
@@ -14,6 +16,7 @@ import 'screens/saved_screen.dart';
 import 'services/firebase_auth_service.dart';
 import 'services/preferences_service.dart';
 import 'state/club_auth_provider.dart';
+import 'state/community_providers.dart';
 import 'state/event_provider.dart';
 import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
@@ -57,6 +60,13 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (_) => MenuProvider(FirestoreMenuRepository()),
+        ),
+        // Community: Student Showcase, Project Collaboration and requests.
+        // They follow the signed-in account, so they come after
+        // ClubAuthProvider. See docs/community_api.md.
+        ...communityProviders(
+          showcases: FirestoreShowcaseRepository(),
+          collaborations: FirestoreCollaborationRepository(),
         ),
       ],
       child: const CampuslyApp(),

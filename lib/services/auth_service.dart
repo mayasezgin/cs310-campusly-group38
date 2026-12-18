@@ -1,4 +1,5 @@
 import '../models/club_account.dart';
+import '../models/user_profile.dart';
 
 /// Sign-up, login, logout and email verification for club accounts.
 ///
@@ -20,7 +21,10 @@ abstract class AuthService {
     required String clubName,
     required String email,
     required String password,
+    UserRole role = UserRole.club,
   });
+
+  Future<void> completeProfile({required String name, required UserRole role});
 
   Future<void> signOut();
 
@@ -48,9 +52,14 @@ class AuthException implements Exception {
   /// Firebase's code for the error used when Firebase limits requests.
   static const tooManyRequests = 'too-many-requests';
 
+  /// The account's users/{uid} profile exists but is malformed, so the
+  /// account can't be used until the document is fixed.
+  static const invalidProfile = 'invalid-profile';
+
   final String message;
 
-  /// The Firebase error code, if known, for example [tooManyRequests].
+  /// The error code, if known, for example [tooManyRequests] or
+  /// [invalidProfile].
   final String? code;
 
   @override
