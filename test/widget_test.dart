@@ -17,10 +17,28 @@ import 'package:provider/provider.dart';
 import 'fakes/fake_event_repository.dart';
 import 'fakes/fake_menu_repository.dart';
 
+import 'package:campusly/screens/showcase_screen.dart';
+import 'package:campusly/state/club_auth_provider.dart';
+import 'package:campusly/state/community_providers.dart';
+
+import 'fakes/community_fixtures.dart';
+import 'fakes/fake_auth_service.dart';
+import 'fakes/fake_collaboration_repository.dart';
+import 'fakes/fake_showcase_repository.dart';
+import 'package:campusly/screens/community_discovery_screen.dart';
+import 'package:campusly/screens/collaboration_screen.dart';
+
 /// The app with the shared providers from main.dart, backed by in-memory
 /// repositories instead of Firestore.
 Widget campuslyApp({FakeEventRepository? events}) => MultiProvider(
   providers: [
+    ChangeNotifierProvider<ClubAuthProvider>(
+      create: (_) => ClubAuthProvider(FakeAuthService(signedIn: studentAda)),
+    ),
+    ...communityProviders(
+      showcases: FakeShowcaseRepository([]),
+      collaborations: FakeCollaborationRepository(collaborations: []),
+    ),
     ChangeNotifierProvider(create: (_) => SavedEvents()),
     ChangeNotifierProvider(create: (_) => UserPreferences()),
     ChangeNotifierProvider(
@@ -43,6 +61,7 @@ void main() {
       'Menu': MenuScreen,
       'Events': EventsScreen,
       'Saved': SavedScreen,
+      'Community': CommunityDiscoveryScreen,
     };
 
     void expectVisibleScreen(String selectedTab) {
@@ -56,7 +75,7 @@ void main() {
 
     expectVisibleScreen('Home');
 
-    for (final label in ['Menu', 'Events', 'Saved', 'Home']) {
+    for (final label in ['Menu', 'Events', 'Saved', 'Community', 'Home']) {
       final destination = find.widgetWithText(NavigationDestination, label);
       await tester.tap(destination);
       await tester.pumpAndSettle();
@@ -157,5 +176,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Chess Night'), findsOneWidget);
+  });
+
+  testWidgets('Community switches between Showcase and Collaborate', (
+    tester,
+  ) async {
+    await tester.pumpWidget(campuslyApp());
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Community'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CommunityDiscoveryScreen), findsOneWidget);
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+
+    await tester.tap(find.text('Collaborate'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CollaborationScreen), findsOneWidget);
+    expect(find.byType(ShowcaseScreen), findsNothing);
+
+    await tester.tap(find.text('Showcase'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+    expect(find.byType(CollaborationScreen), findsNothing);
   });
 }

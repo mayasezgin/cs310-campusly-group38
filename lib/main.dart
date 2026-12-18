@@ -24,6 +24,7 @@ import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
 import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
+import 'screens/community_discovery_screen.dart';
 
 const campusGreen = CampuslyColors.green;
 const campusCream = CampuslyColors.cream;
@@ -134,7 +135,6 @@ class _CampuslyNavigation extends StatefulWidget {
 
 class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   static const _eventsTabIndex = 2;
-  static const _profileTabIndex = 4;
 
   int _selectedIndex = 0;
   String _homeSearchQuery = '';
@@ -210,16 +210,13 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               loadError: events.errorMessage,
               onRetry: events.retry,
             ),
+            const CommunityDiscoveryScreen(),
 
-            // Account, saved events and Community shortcuts. Built only
-            // while the tab is open, since it listens to several providers.
-            if (_selectedIndex == _profileTabIndex)
-              ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex))
-            else
-              const SizedBox.shrink(),
+            ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex)),
           ],
         ),
       ),
+
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectTab,
@@ -236,6 +233,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
           NavigationDestination(
             icon: Icon(Icons.bookmark_outline),
             label: 'Saved',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            label: 'Community',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
