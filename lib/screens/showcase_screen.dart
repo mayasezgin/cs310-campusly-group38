@@ -1,38 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-class ShowcaseProjectPreview {
-  const ShowcaseProjectPreview({
-    required this.id,
-    required this.title,
-    required this.summary,
-    required this.ownerName,
-    required this.category,
-    this.tags = const [],
-  });
-
-  final String id;
-  final String title;
-  final String summary;
-  final String ownerName;
-  final String category;
-  final List<String> tags;
-}
+import '../models/showcase.dart';
+import '../state/showcase_provider.dart';
+import 'showcase_details_screen.dart';
 
 class ShowcaseScreen extends StatefulWidget {
-  const ShowcaseScreen({
-    super.key,
-    this.projects = const [],
-    this.onOpenProject,
-    this.isLoading = false,
-    this.loadError,
-    this.onRetry,
-  });
+  const ShowcaseScreen({super.key, this.onOpenProject});
 
-  final List<ShowcaseProjectPreview> projects;
-  final ValueChanged<ShowcaseProjectPreview>? onOpenProject;
-  final bool isLoading;
-  final String? loadError;
-  final VoidCallback? onRetry;
+  // We will connect this callback to the Project Details screen next.
+  final ValueChanged<Showcase>? onOpenProject;
 
   @override
   State<ShowcaseScreen> createState() => _ShowcaseScreenState();
@@ -40,7 +17,20 @@ class ShowcaseScreen extends StatefulWidget {
 
 class _ShowcaseScreenState extends State<ShowcaseScreen> {
   String searchQuery = '';
-  String? selectedCategory;
+  String? selectedTag;
+
+  void _openProject(Showcase project) {
+    if (widget.onOpenProject != null) {
+      widget.onOpenProject!(project);
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ShowcaseDetailsScreen(showcaseId: project.id),
+      ),
+    );
+  }
 
   static const green = Color(0xFF153F34);
   static const cream = Color(0xFFF7F7F0);
@@ -48,31 +38,40 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categories =
-        widget.projects
-            .map((project) => project.category)
-            .where((category) => category.trim().isNotEmpty)
+    // Read real-time Showcase data from Aziz's provider.
+    final provider = context.watch<ShowcaseProvider>();
+    final projects = provider.showcases;
+
+    // Showcase has tags rather than categories.
+    final tags =
+        projects
+            .expand((project) => project.tags)
+            .where((tag) => tag.trim().isNotEmpty)
             .toSet()
             .toList()
-          ..sort();
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    final activeTag = tags.contains(selectedTag) ? selectedTag : null;
 
     final query = searchQuery.trim().toLowerCase();
 
-    final filteredProjects = widget.projects.where((project) {
+    final filteredProjects = projects.where((project) {
       final matchesSearch =
           project.title.toLowerCase().contains(query) ||
-          project.summary.toLowerCase().contains(query) ||
-          project.ownerName.toLowerCase().contains(query) ||
+          project.description.toLowerCase().contains(query) ||
+          project.authorName.toLowerCase().contains(query) ||
           project.tags.any((tag) => tag.toLowerCase().contains(query));
 
-      final matchesCategory =
-          selectedCategory == null || project.category == selectedCategory;
+      final matchesTag = activeTag == null || project.tags.contains(activeTag);
 
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesTag;
     }).toList();
 
-    final width = MediaQuery.sizeOf(context).width;
-    final horizontalPadding = width > 1160 ? (width - 1100) / 2 : 20.0;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    final horizontalPadding = screenWidth > 1160
+        ? (screenWidth - 1100) / 2
+        : 20.0;
 
     return ColoredBox(
       color: cream,
@@ -82,6 +81,7 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
           vertical: 24,
         ),
         children: [
+          // PAGE HEADER
           const Text(
             'CREATED BY STUDENTS',
             style: TextStyle(
@@ -91,7 +91,9 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
               letterSpacing: 1.8,
             ),
           ),
+
           const SizedBox(height: 10),
+
           const Text(
             'Student Showcase',
             style: TextStyle(
@@ -100,12 +102,15 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
+
           const SizedBox(height: 8),
+
           const Text(
             'Discover projects, achievements, and creative '
             'work from students across campus.',
             style: TextStyle(color: muted, fontSize: 14, height: 1.5),
           ),
+
           const SizedBox(height: 26),
 
           // SEARCH
@@ -129,35 +134,37 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
 
           const SizedBox(height: 18),
 
-          // CATEGORY FILTERS
-          if (categories.isNotEmpty)
+          // DYNAMIC TAG FILTERS
+          if (tags.isNotEmpty) ...[
             Wrap(
               spacing: 9,
               runSpacing: 9,
               children: [
-                _FilterChip(
+                _ShowcaseFilterChip(
                   label: 'All',
-                  selected: selectedCategory == null,
+                  selected: activeTag == null,
                   onTap: () {
                     setState(() {
-                      selectedCategory = null;
+                      selectedTag = null;
                     });
                   },
                 ),
-                for (final category in categories)
-                  _FilterChip(
-                    label: category,
-                    selected: selectedCategory == category,
+                for (final tag in tags)
+                  _ShowcaseFilterChip(
+                    label: tag,
+                    selected: activeTag == tag,
                     onTap: () {
                       setState(() {
-                        selectedCategory = category;
+                        selectedTag = tag;
                       });
                     },
                   ),
               ],
             ),
+            const SizedBox(height: 12),
+          ],
 
-          const SizedBox(height: 28),
+          const SizedBox(height: 16),
 
           Row(
             children: [
@@ -171,9 +178,10 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
                   ),
                 ),
               ),
-              if (!widget.isLoading && widget.loadError == null)
+              if (!provider.isLoading && !provider.hasError)
                 Text(
-                  '${filteredProjects.length} projects',
+                  '${filteredProjects.length} '
+                  '${filteredProjects.length == 1 ? 'project' : 'projects'}',
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
             ],
@@ -181,32 +189,40 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
 
           const SizedBox(height: 16),
 
-          if (widget.isLoading)
+          // REAL FIREBASE LOADING STATE
+          if (provider.isLoading)
             const Padding(
               padding: EdgeInsets.all(40),
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (widget.loadError != null)
+          // FIREBASE ERROR AND RETRY STATE
+          else if (provider.hasError)
             _ShowcaseMessage(
               icon: Icons.error_outline,
               title: 'Could not load projects',
-              description: widget.loadError!,
-              onRetry: widget.onRetry,
+              description:
+                  provider.errorMessage ?? 'An unexpected error occurred.',
+              onRetry: provider.retry,
             )
+          // EMPTY STATE OR NO SEARCH MATCHES
           else if (filteredProjects.isEmpty)
             _ShowcaseMessage(
               icon: Icons.folder_open_outlined,
-              title: 'No projects found',
-              description: widget.projects.isEmpty
+              title: projects.isEmpty
+                  ? 'No student projects yet'
+                  : 'No matching projects',
+              description: projects.isEmpty
                   ? 'Student projects will appear here '
                         'when they are published.'
-                  : 'Try another search or category.',
+                  : 'Try another search or tag.',
             )
+          // RESPONSIVE REAL PROJECT CARDS
           else
             LayoutBuilder(
               builder: (context, constraints) {
                 const gap = 16.0;
                 final twoColumns = constraints.maxWidth >= 700;
+
                 final cardWidth = twoColumns
                     ? (constraints.maxWidth - gap) / 2
                     : constraints.maxWidth;
@@ -218,25 +234,26 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
                     for (final project in filteredProjects)
                       SizedBox(
                         width: cardWidth,
-                        child: _ProjectCard(
+                        child: _ShowcaseProjectCard(
                           project: project,
-                          onTap: widget.onOpenProject == null
-                              ? null
-                              : () => widget.onOpenProject!(project),
+                          onTap: () => _openProject(project),
                         ),
                       ),
                   ],
                 );
               },
             ),
+
+          const SizedBox(height: 30),
         ],
       ),
     );
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+// TAG FILTER
+class _ShowcaseFilterChip extends StatelessWidget {
+  const _ShowcaseFilterChip({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -265,10 +282,11 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.project, this.onTap});
+// REUSABLE PROJECT CARD
+class _ShowcaseProjectCard extends StatelessWidget {
+  const _ShowcaseProjectCard({required this.project, this.onTap});
 
-  final ShowcaseProjectPreview project;
+  final Showcase project;
   final VoidCallback? onTap;
 
   @override
@@ -282,6 +300,7 @@ class _ProjectCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // CATEGORY-NEUTRAL PROJECT HEADER
             Container(
               height: 110,
               width: double.infinity,
@@ -298,11 +317,11 @@ class _ProjectCard extends StatelessWidget {
                       color: Color(0x336740A1),
                     ),
                   ),
-                  Align(
+                  const Align(
                     alignment: Alignment.topLeft,
                     child: Text(
-                      project.category.toUpperCase(),
-                      style: const TextStyle(
+                      'STUDENT PROJECT',
+                      style: TextStyle(
                         color: Color(0xFF6740A1),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -313,6 +332,7 @@ class _ProjectCard extends StatelessWidget {
                 ],
               ),
             ),
+
             Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -328,9 +348,11 @@ class _ProjectCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+
                   const SizedBox(height: 9),
+
                   Text(
-                    project.summary,
+                    project.description,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -339,12 +361,15 @@ class _ProjectCard extends StatelessWidget {
                       height: 1.5,
                     ),
                   ),
+
                   const SizedBox(height: 14),
+
+                  // TAGS FROM THE ACTUAL FIRESTORE MODEL
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final tag in project.tags.take(4))
+                      for (final tag in project.tags.take(5))
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -364,7 +389,9 @@ class _ProjectCard extends StatelessWidget {
                         ),
                     ],
                   ),
+
                   const SizedBox(height: 16),
+
                   Row(
                     children: [
                       const Icon(
@@ -375,7 +402,7 @@ class _ProjectCard extends StatelessWidget {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          project.ownerName,
+                          project.authorName,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
@@ -383,6 +410,15 @@ class _ProjectCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (project.projectUrl != null)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.link,
+                            size: 18,
+                            color: Color(0xFF638073),
+                          ),
+                        ),
                       if (onTap != null)
                         const Icon(
                           Icons.arrow_outward,
@@ -401,6 +437,7 @@ class _ProjectCard extends StatelessWidget {
   }
 }
 
+// EMPTY AND ERROR STATES
 class _ShowcaseMessage extends StatelessWidget {
   const _ShowcaseMessage({
     required this.icon,
