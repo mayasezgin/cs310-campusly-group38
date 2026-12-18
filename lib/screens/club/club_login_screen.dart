@@ -13,7 +13,7 @@ import '../../widgets/form/password_field.dart';
 import '../../widgets/primary_button.dart';
 import 'club_signup_screen.dart';
 
-/// Login screen for authorized student clubs.
+/// Login screen for students and authorized student clubs.
 ///
 /// Logs in with Firebase Authentication through [ClubAuthProvider]. It is
 /// shown by the club auth gate, which switches to the Club Dashboard as soon
@@ -84,15 +84,15 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const ClubHero(
-                    eyebrow: 'Campusly · Club space',
-                    title: 'Club Login',
-                    subtitle: 'Manage your campus events',
+                    eyebrow: 'Campusly · Account',
+                    title: 'Welcome Back',
+                    subtitle: 'For students and clubs',
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   LabeledTextField(
                     label: 'Email',
                     controller: _emailController,
-                    hintText: 'club@university.edu',
+                    hintText: 'you@university.edu',
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.email],
@@ -131,10 +131,10 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   const _InfoBox(
-                    title: 'For authorized student clubs',
+                    title: 'No account needed to browse',
                     message:
-                        'Regular students can browse campus events '
-                        'without logging in.',
+                        'Log in as a student to post in Community, '
+                        'or as a club to publish events.',
                   ),
                 ],
               ),

@@ -5,6 +5,7 @@ import '../screens/club/club_auth_gate.dart';
 import '../screens/club/club_dashboard_screen.dart';
 import '../screens/club/club_login_screen.dart';
 import '../screens/club/club_signup_screen.dart';
+import '../screens/profile/account_flow_screen.dart';
 import '../theme/club_theme.dart';
 
 /// Named routes for the club flow:
@@ -21,4 +22,7 @@ final Map<String, WidgetBuilder> clubRoutes = {
   ClubDashboardScreen.routeName: (_) => const ClubTheme(child: ClubAuthGate()),
   AddEventScreen.routeName: (_) =>
       const ClubTheme(child: ClubAuthGate(child: AddEventScreen())),
+  // Login for students and clubs from the Profile tab. It closes itself
+  // when the account is ready instead of opening the dashboard.
+  AccountFlowScreen.routeName: (_) => const AccountFlowScreen(),
 };
