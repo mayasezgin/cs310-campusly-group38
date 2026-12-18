@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
+import '../../models/user_profile.dart';
+import '../../widgets/account_role_selector.dart';
 import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
@@ -39,6 +41,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
 
   /// Error from Firebase, for example an email that is already in use.
   String? _errorMessage;
+  UserRole _role = UserRole.club;
 
   @override
   void dispose() {
@@ -61,6 +64,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
         clubName: _clubNameController.text.trim(),
         email: email,
         password: _passwordController.text,
+        role: _role,
       );
     } on AuthException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
@@ -103,19 +107,38 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const ClubHero(
-                  eyebrow: 'Campusly · New club',
-                  title: 'Club Sign Up',
-                  subtitle: 'Register your club to publish campus events',
+                ClubHero(
+                  eyebrow: 'Campusly · New account',
+                  title: _role == UserRole.club
+                      ? 'Club Sign Up'
+                      : 'Student Sign Up',
+                  subtitle: _role == UserRole.club
+                      ? 'Register your club to publish campus events'
+                      : 'Join the Campusly community',
                 ),
                 const SizedBox(height: AppSpacing.xl),
+                const Text('Account Type'),
+                const SizedBox(height: AppSpacing.sm),
+                AccountRoleSelector(
+                  role: _role,
+                  onChanged: isBusy
+                      ? null
+                      : (role) => setState(() => _role = role),
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 LabeledTextField(
-                  label: 'Club Name',
+                  label: _role == UserRole.club ? 'Club Name' : 'Full Name',
                   controller: _clubNameController,
-                  hintText: 'e.g. Campus Sustainability Club',
+                  hintText: _role == UserRole.club
+                      ? 'e.g. Campus Sustainability Club'
+                      : 'Your full name',
                   textInputAction: TextInputAction.next,
-                  validator: (value) =>
-                      Validators.length(value, 'Club name', min: 3, max: 60),
+                  validator: (value) => Validators.length(
+                    value,
+                    _role == UserRole.club ? 'Club name' : 'Full name',
+                    min: 3,
+                    max: 60,
+                  ),
                 ),
                 LabeledTextField(
                   label: 'Email',
@@ -158,8 +181,9 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          'Your club name will be shown on the events you '
-                          'publish.',
+                          _role == UserRole.club
+                              ? 'Your club name will be shown on the events you publish.'
+                              : 'Your name will be shown on your community posts.',
                           style: AppTextStyles.caption(context),
                         ),
                       ),

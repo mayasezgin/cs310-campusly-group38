@@ -2,7 +2,6 @@ import 'package:campusly/data/sample_events.dart';
 import 'package:campusly/data/sample_menus.dart';
 import 'package:campusly/main.dart';
 import 'package:campusly/repositories/data_exception.dart';
-import 'package:campusly/screens/event_details_screen.dart';
 import 'package:campusly/screens/saved_screen.dart';
 import 'package:campusly/services/preferences_service.dart';
 import 'package:campusly/state/event_provider.dart';

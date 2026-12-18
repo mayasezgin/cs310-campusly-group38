@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/club_account.dart';
+import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 
 enum AuthStatus {
@@ -67,6 +68,10 @@ class ClubAuthProvider extends ChangeNotifier {
   /// True when a club with a verified email is signed in.
   bool get isSignedIn => _status == AuthStatus.signedIn;
 
+  bool get canManageEvents => isSignedIn && _account?.isClub == true;
+
+  bool get canPostCommunity => isSignedIn && _account?.isStudent == true;
+
   /// True when a club is signed in but has to verify its email first.
   bool get needsEmailVerification => _status == AuthStatus.emailNotVerified;
 
@@ -103,7 +108,10 @@ class ClubAuthProvider extends ChangeNotifier {
 
   /// Throws an [AuthException] with a readable message when it fails.
   Future<void> signIn({required String email, required String password}) =>
-      _run(() => _service.signIn(email: email, password: password));
+      _run(() async {
+        await _service.signIn(email: email, password: password);
+        _setAccount(_service.currentAccount);
+      });
 
   /// Creates the account and sends it a verification email.
   ///
@@ -115,8 +123,14 @@ class ClubAuthProvider extends ChangeNotifier {
     required String clubName,
     required String email,
     required String password,
+    UserRole role = UserRole.club,
   }) => _run(() async {
-    await _service.signUp(clubName: clubName, email: email, password: password);
+    await _service.signUp(
+      clubName: clubName,
+      email: email,
+      password: password,
+      role: role,
+    );
     // Don't wait for the stream, so the email below belongs to this account.
     _setAccount(_service.currentAccount);
     try {
@@ -124,6 +138,14 @@ class ClubAuthProvider extends ChangeNotifier {
     } on AuthException catch (e) {
       _verificationEmailError = e.message;
     }
+  });
+
+  Future<void> completeProfile({
+    required String name,
+    required UserRole role,
+  }) => _run(() async {
+    await _service.completeProfile(name: name, role: role);
+    _setAccount(_service.currentAccount);
   });
 
   Future<void> signOut() => _run(_service.signOut);
@@ -211,6 +233,7 @@ class ClubAuthProvider extends ChangeNotifier {
         email: account.email,
         clubName: account.clubName,
         emailVerified: true,
+        role: account.role,
       );
     }
     _account = account;

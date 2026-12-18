@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:campusly/models/club_account.dart';
+import 'package:campusly/models/user_profile.dart';
 import 'package:campusly/services/auth_service.dart';
 
 /// In-memory [AuthService] for tests, so they don't need Firebase.
@@ -57,6 +58,7 @@ class FakeAuthService implements AuthService {
     email: account.email,
     clubName: account.clubName,
     emailVerified: true,
+    role: account.role,
   );
 
   @override
@@ -91,6 +93,7 @@ class FakeAuthService implements AuthService {
     required String clubName,
     required String email,
     required String password,
+    UserRole role = UserRole.club,
   }) async {
     if (_passwords.containsKey(email.trim())) {
       throw AuthException(authErrorMessage('email-already-in-use'));
@@ -101,9 +104,32 @@ class FakeAuthService implements AuthService {
       email: email.trim(),
       clubName: clubName.trim(),
       emailVerified: false,
+      role: role,
     );
     addAccount(account, password);
     _emit(account);
+  }
+
+  @override
+  Future<void> completeProfile({
+    required String name,
+    required UserRole role,
+  }) async {
+    final current = _current;
+    if (current == null || !current.needsProfile) {
+      throw const AuthException('Cannot complete profile.');
+    }
+
+    final updated = ClubAccount(
+      uid: current.uid,
+      email: current.email,
+      clubName: name,
+      emailVerified: current.emailVerified,
+      role: role,
+    );
+
+    _accounts[current.email] = updated;
+    _emit(updated);
   }
 
   @override
