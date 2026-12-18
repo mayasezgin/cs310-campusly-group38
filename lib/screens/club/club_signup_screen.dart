@@ -93,7 +93,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     final isBusy = context.select<ClubAuthProvider, bool>((a) => a.isBusy);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Club Login'), centerTitle: false),
+      appBar: AppBar(title: const Text('Log In'), centerTitle: false),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -143,7 +143,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
                 LabeledTextField(
                   label: 'Email',
                   controller: _emailController,
-                  hintText: 'club@university.edu',
+                  hintText: 'you@university.edu',
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   validator: Validators.email,
