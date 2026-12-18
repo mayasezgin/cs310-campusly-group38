@@ -135,7 +135,6 @@ class _CampuslyNavigation extends StatefulWidget {
 
 class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   static const _eventsTabIndex = 2;
-  static const _profileTabIndex = 4;
 
   int _selectedIndex = 0;
   String _homeSearchQuery = '';
@@ -213,12 +212,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
             ),
             const CommunityDiscoveryScreen(),
 
-            // Account, saved events and Community shortcuts. Built only
-            // while the tab is open, since it listens to several providers.
-            if (_selectedIndex == _profileTabIndex)
-              ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex))
-            else
-              const SizedBox.shrink(),
+            ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex)),
           ],
         ),
       ),
