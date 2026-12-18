@@ -12,6 +12,7 @@ import 'routes/club_routes.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
+import 'screens/profile/profile_screen.dart';
 import 'screens/saved_screen.dart';
 import 'screens/showcase_screen.dart';
 import 'services/firebase_auth_service.dart';
@@ -134,6 +135,7 @@ class _CampuslyNavigation extends StatefulWidget {
 
 class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   static const _eventsTabIndex = 2;
+  static const _profileTabIndex = 4;
 
   int _selectedIndex = 0;
   String _homeSearchQuery = '';
@@ -210,9 +212,17 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
               onRetry: events.retry,
             ),
             const ShowcaseScreen(),
+
+            // Account, saved events and Community shortcuts. Built only
+            // while the tab is open, since it listens to several providers.
+            if (_selectedIndex == _profileTabIndex)
+              ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex))
+            else
+              const SizedBox.shrink(),
           ],
         ),
       ),
+
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectTab,
@@ -233,6 +243,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),
             label: 'Community',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
           ),
         ],
       ),
