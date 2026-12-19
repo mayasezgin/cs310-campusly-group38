@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,8 @@ import '../../models/event.dart';
 import '../../repositories/data_exception.dart';
 import '../../state/club_auth_provider.dart';
 import '../../state/event_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/club_theme.dart';
@@ -12,6 +16,7 @@ import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../utils/validators.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/event_poster.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/primary_button.dart';
@@ -25,6 +30,10 @@ class AddEventScreen extends StatefulWidget {
   const AddEventScreen({super.key, this.event, this.now});
 
   static const routeName = '/club/add-event';
+
+  /// How long typing in the image field must pause before the poster
+  /// preview updates.
+  static const previewDelay = Duration(milliseconds: 600);
 
   /// The event to edit. Null to create a new event.
   final Event? event;
@@ -44,6 +53,13 @@ class _AddEventScreenState extends State<AddEventScreen> {
   final _endController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _imageUrlController = TextEditingController();
+
+  /// The valid image address being previewed, or null for no preview. It
+  /// follows the field after a short pause, so the preview does not reload
+  /// on every keystroke.
+  String? _previewUrl;
+  Timer? _previewTimer;
 
   DateTime? _date;
   TimeOfDay? _startTime;
@@ -61,6 +77,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
   @override
   void initState() {
     super.initState();
+    _imageUrlController.addListener(_onImageUrlChanged);
     final event = widget.event;
     if (event == null) return;
     // Fill the form with the event being edited.
@@ -74,6 +91,30 @@ class _AddEventScreenState extends State<AddEventScreen> {
     _dateController.text = longDateLabel(_date!);
     _startController.text = timeLabel(_startTime!);
     _endController.text = timeLabel(_endTime!);
+    _imageUrlController.text = event.imageUrl ?? '';
+    _previewUrl = event.imageUrl;
+  }
+
+  void _onImageUrlChanged() {
+    final cleaned = Event.cleanImageUrl(_imageUrlController.text);
+    final url = cleaned != null && Event.imageUrlProblem(cleaned) == null
+        ? cleaned
+        : null;
+    _previewTimer?.cancel();
+    if (url == null) {
+      if (_previewUrl != null) setState(() => _previewUrl = null);
+      return;
+    }
+    if (url == _previewUrl) return;
+    _previewTimer = Timer(AddEventScreen.previewDelay, () {
+      if (mounted) setState(() => _previewUrl = url);
+    });
+  }
+
+  void _removeImage() {
+    _previewTimer?.cancel();
+    _imageUrlController.clear();
+    setState(() => _previewUrl = null);
   }
 
   @override
@@ -84,6 +125,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
     _endController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
+    _imageUrlController.dispose();
+    _previewTimer?.cancel();
     super.dispose();
   }
 
@@ -192,6 +235,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
       category: _category!,
       organizerName: account.clubName,
       imagePathOrUrl: widget.event?.imagePathOrUrl,
+      // Null when the field is empty, which removes an existing poster.
+      imageUrl: Event.cleanImageUrl(_imageUrlController.text),
       ownerId: account.uid,
     );
 
@@ -272,7 +317,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'All fields are required.',
+                          'All fields are required unless marked optional.',
                           style: AppTextStyles.caption(context),
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -393,6 +438,40 @@ class _AddEventScreenState extends State<AddEventScreen> {
                             max: 500,
                           ),
                         ),
+                        ListenableBuilder(
+                          listenable: _imageUrlController,
+                          builder: (context, _) => LabeledTextField(
+                            label: 'Poster Image URL (optional)',
+                            controller: _imageUrlController,
+                            hintText: 'https://…',
+                            keyboardType: TextInputType.url,
+                            textInputAction: TextInputAction.done,
+                            validator: Event.imageUrlProblem,
+                            suffixIcon: _imageUrlController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear image URL',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: _removeImage,
+                                  ),
+                          ),
+                        ),
+                        if (_previewUrl != null)
+                          _PosterPreview(
+                            // A new key per address restarts the loading.
+                            key: ValueKey(_previewUrl),
+                            url: _previewUrl!,
+                            category: _category ?? EventCategory.clubs,
+                            onRemove: _removeImage,
+                          )
+                        else
+                          Text(
+                            'Without an image, students see the artwork of '
+                            'the event category.',
+                            style: AppTextStyles.caption(
+                              context,
+                            )?.copyWith(color: AppColors.muted),
+                          ),
                       ],
                     ),
                   ),
@@ -421,6 +500,94 @@ class _AddEventScreenState extends State<AddEventScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A preview of the poster address in the form: a spinner while it loads,
+/// the image when it works, and a message when it cannot be loaded.
+class _PosterPreview extends StatelessWidget {
+  const _PosterPreview({
+    super.key,
+    required this.url,
+    required this.category,
+    required this.onRemove,
+  });
+
+  final String url;
+  final EventCategory category;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = AppTextStyles.caption(
+      context,
+    )?.copyWith(color: AppColors.muted);
+
+    Widget message(IconData icon, String text, {Color? color}) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color ?? AppColors.muted),
+            const SizedBox(height: AppSpacing.sm),
+            Text(text, textAlign: TextAlign.center, style: caption),
+          ],
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: 'Poster preview',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    EventCategoryArtwork(category: category),
+                    Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      // Until the first frame arrives, say that it loads.
+                      frameBuilder: (context, child, frame, synchronous) =>
+                          frame == null && !synchronous
+                          ? message(Icons.hourglass_empty, 'Loading preview...')
+                          : child,
+                      errorBuilder: (context, error, stackTrace) => ColoredBox(
+                        color: AppColors.surface.withValues(alpha: 0.9),
+                        child: message(
+                          Icons.broken_image_outlined,
+                          'This link did not load as an image. Check the '
+                          'address; until it works, students see the '
+                          'category artwork.',
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: onRemove,
+              icon: const Icon(Icons.delete_outline, size: AppIconSize.md),
+              label: const Text('Remove image'),
+            ),
+          ),
+        ],
       ),
     );
   }

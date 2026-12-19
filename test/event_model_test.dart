@@ -175,6 +175,110 @@ void main() {
       expect(edited.startAt, event.startAt);
       expect(edited.description, event.description);
       expect(edited.createdAt, event.createdAt);
+      expect(edited.imageUrl, event.imageUrl);
+    });
+  });
+
+  group('Event.imageUrl', () {
+    const poster = 'https://images.example.com/posters/chess.png?w=1200';
+
+    test('documents without imageUrl load with no poster', () {
+      final event = Event.fromMap('event-1', validEventMap());
+
+      expect(validEventMap().containsKey('imageUrl'), isFalse);
+      expect(event.imageUrl, isNull);
+    });
+
+    test('reads, writes and round-trips a poster', () {
+      final event = Event.fromMap(
+        'event-1',
+        validEventMap()..['imageUrl'] = poster,
+      );
+
+      expect(event.imageUrl, poster);
+      expect(event.toMap()['imageUrl'], poster);
+      expect(Event.fromMap('event-1', event.toMap()).imageUrl, poster);
+    });
+
+    test(
+      'toMap writes null when there is no poster, so an edit removes it',
+      () {
+        final event = Event.fromMap('event-1', validEventMap());
+
+        expect(event.toMap(), containsPair('imageUrl', null));
+      },
+    );
+
+    test('an invalid stored address is read as no poster, not an error', () {
+      for (final value in <Object?>[
+        null,
+        '',
+        '   ',
+        7,
+        'http://example.com/a.png',
+        'javascript:alert(1)',
+        'https://',
+        'https://example.com/a b.png',
+        'https://example.com/${'a' * 2029}',
+      ]) {
+        final event = Event.fromMap(
+          'event-1',
+          validEventMap()..['imageUrl'] = value,
+        );
+        expect(event.imageUrl, isNull, reason: '$value');
+        expect(event.title, 'Study Skills Workshop');
+      }
+    });
+
+    test('keeps the older imagePathOrUrl field unchanged', () {
+      final event = Event.fromMap(
+        'event-1',
+        validEventMap()..['imagePathOrUrl'] = 'assets/old.png',
+      );
+
+      expect(event.imageUrl, isNull);
+      expect(event.toMap()['imagePathOrUrl'], 'assets/old.png');
+      expect(event.copyWith(imageUrl: poster).imagePathOrUrl, 'assets/old.png');
+    });
+
+    test('copyWith sets, trims, keeps and removes the poster', () {
+      final event = Event.fromMap('event-1', validEventMap());
+
+      final withPoster = event.copyWith(imageUrl: '  $poster ');
+      expect(withPoster.imageUrl, poster);
+      expect(withPoster.copyWith(title: 'Renamed').imageUrl, poster);
+      expect(withPoster.copyWith(imageUrl: '').imageUrl, isNull);
+    });
+
+    test('imageUrlProblem accepts empty and https addresses only', () {
+      expect(Event.imageUrlProblem(null), isNull);
+      expect(Event.imageUrlProblem(''), isNull);
+      expect(Event.imageUrlProblem('   '), isNull);
+      expect(Event.imageUrlProblem(poster), isNull);
+      expect(Event.imageUrlProblem(' $poster '), isNull);
+      expect(
+        Event.imageUrlProblem('https://example.com/${'a' * 2028}'),
+        isNull,
+      );
+
+      for (final bad in [
+        'http://example.com/a.png',
+        'example.com/a.png',
+        'ftp://example.com/a.png',
+        'https://',
+        'https:///a.png',
+        'https://example.com/a b.png',
+      ]) {
+        expect(
+          Event.imageUrlProblem(bad),
+          'Image URL must be a web address starting with https://.',
+          reason: bad,
+        );
+      }
+      expect(
+        Event.imageUrlProblem('https://example.com/${'a' * 2029}'),
+        'Image URL must be at most 2048 characters.',
+      );
     });
   });
 }

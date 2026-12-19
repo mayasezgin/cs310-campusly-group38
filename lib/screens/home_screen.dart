@@ -12,6 +12,7 @@ import '../theme/app_text_styles.dart';
 import '../widgets/campusly_card.dart';
 import '../widgets/campusly_search_field.dart';
 import '../widgets/campusly_wordmark.dart';
+import '../widgets/compact_event_card.dart';
 import 'community_discovery_screen.dart';
 import 'event_details_screen.dart';
 import 'saved_events_page.dart';
@@ -210,6 +211,7 @@ class HomeScreen extends StatelessWidget {
                 builder: (context, constraints) {
                   final eventList = _UpcomingEvents(
                     events: upcoming.take(maxListedEvents).toList(),
+                    now: today,
                     savedEvents: savedEvents,
                     onSeeAll: () => showTab(AppTab.events),
                   );
@@ -525,15 +527,19 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// The next few events as compact rows in one card.
+/// The next few events as compact rows in one card. The rows share the
+/// [CompactEventCard] of the Events tab, with the event's poster as a
+/// thumbnail.
 class _UpcomingEvents extends StatelessWidget {
   const _UpcomingEvents({
     required this.events,
+    required this.now,
     required this.savedEvents,
     required this.onSeeAll,
   });
 
   final List<Event> events;
+  final DateTime now;
   final SavedEvents savedEvents;
   final VoidCallback onSeeAll;
 
@@ -569,11 +575,13 @@ class _UpcomingEvents extends StatelessWidget {
                       endIndent: AppSpacing.lg,
                       color: AppColors.line,
                     ),
-                  _EventRow(
+                  CompactEventCard(
                     event: event,
+                    now: now,
+                    framed: false,
                     isSaved: savedEvents.isSaved(event.id),
                     onToggleSaved: () => savedEvents.toggle(event.id),
-                    onOpen: () => Navigator.push(
+                    onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
                         builder: (context) => EventDetailsScreen(
@@ -589,154 +597,6 @@ class _UpcomingEvents extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One event: date badge, title, time and place, and a bookmark button.
-class _EventRow extends StatelessWidget {
-  const _EventRow({
-    required this.event,
-    required this.isSaved,
-    required this.onToggleSaved,
-    required this.onOpen,
-  });
-
-  final Event event;
-  final bool isSaved;
-  final VoidCallback onToggleSaved;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final start = event.startAt;
-    final time =
-        '${start.hour.toString().padLeft(2, '0')}:'
-        '${start.minute.toString().padLeft(2, '0')}';
-
-    return Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            onTap: onOpen,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  _DateBadge(
-                    date: start,
-                    tone: AppColors.eventCategory(event.category),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          event.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            color: AppColors.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$time · ${event.location}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        // Same tooltips as the Events tab, which screen readers announce.
-        IconButton(
-          tooltip: isSaved ? 'Unsave ${event.title}' : 'Save ${event.title}',
-          onPressed: onToggleSaved,
-          color: AppColors.primary,
-          icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_outline),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-      ],
-    );
-  }
-}
-
-/// Month and day of an event in its category color, such as "JAN 10".
-class _DateBadge extends StatelessWidget {
-  const _DateBadge({required this.date, required this.tone});
-
-  final DateTime date;
-  final CategoryTone tone;
-
-  static const _months = [
-    'JAN',
-    'FEB',
-    'MAR',
-    'APR',
-    'MAY',
-    'JUN',
-    'JUL',
-    'AUG',
-    'SEP',
-    'OCT',
-    'NOV',
-    'DEC',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      label: HomeScreen.formatDate(date),
-      excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 48),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: tone.background,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _months[date.month - 1],
-              style: textTheme.labelSmall?.copyWith(
-                color: tone.foreground,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-            Text(
-              '${date.day}',
-              style: textTheme.titleLarge?.copyWith(
-                color: tone.foreground,
-                fontWeight: FontWeight.w800,
-                height: 1.1,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

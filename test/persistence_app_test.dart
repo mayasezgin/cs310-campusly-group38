@@ -133,13 +133,13 @@ void main() {
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
 
-      final remove = find.text('Remove Saved Event');
+      final remove = find.text('Remove from saved');
       await tester.ensureVisible(remove);
       await tester.pumpAndSettle();
       await tester.tap(remove);
 
       await tester.pumpAndSettle();
-      expect(find.text("I'm Going / Save Event"), findsOneWidget);
+      expect(find.text('Save event'), findsOneWidget);
       expect(await storedValue(savedKey), isEmpty);
 
       await tester.pageBack();

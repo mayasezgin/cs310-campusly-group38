@@ -63,6 +63,7 @@ const str = (value) => ({ stringValue: value });
 const int = (value) => ({ integerValue: String(value) });
 const list = (...values) => ({ arrayValue: values.length ? { values } : {} });
 const NULL = { nullValue: null };
+const POSTER = 'https://images.example.com/posters/chess-night.png?w=1200';
 
 function eventFields(ownerId, extra = {}) {
   return {
@@ -226,6 +227,8 @@ async function reset() {
     seed('events/b-event', stamped(eventFields('club-b'))),
     seed('events/e-event', stamped(eventFields('club-e'))),
     seed('events/l-event', stamped(eventFields('legacy-l'))),
+    // An event with a poster.
+    seed('events/poster-event', stamped(eventFields('club-a', { imageUrl: str(POSTER) }))),
     // Owned by a student: a legacy club that later picked the student role.
     seed('events/s-event', stamped(eventFields('student-a'))),
     seed('menus/2026-12-16', { lunch: { arrayValue: {} } }),
@@ -315,6 +318,47 @@ const cases = [
     () => commit(users.verifiedA, [deleteWrite('menus/2026-12-16')])],
   ['Verified club writes another collection', DENY,
     () => commit(users.verifiedA, [{ update: { name: `${ROOT}/clubs/club-a`, fields: { name: { stringValue: 'A' } } } }])],
+
+  // Event posters (imageUrl) ------------------------------------------------
+  // eventFields() has no imageUrl, like every event written before posters.
+  ['Verified club creates an event without an imageUrl field', ALLOW,
+    () => commit(users.verifiedA, [createWrite('img-1', eventFields('club-a'))])],
+  ['Verified club creates an event with a null imageUrl', ALLOW,
+    () => commit(users.verifiedA, [createWrite('img-2', eventFields('club-a', { imageUrl: NULL }))])],
+  ['Verified club creates an event with an https poster', ALLOW,
+    () => commit(users.verifiedA, [createWrite('img-3', eventFields('club-a', { imageUrl: str(POSTER) }))])],
+  ['Verified club adds a poster to an event that had none', ALLOW,
+    () => commit(users.verifiedA, [updateWrite('a-event', eventFields('club-a', { imageUrl: str(POSTER) }))])],
+  ['Verified club replaces the poster of its event', ALLOW,
+    () => commit(users.verifiedA, [updateWrite('poster-event', eventFields('club-a', { imageUrl: str('https://cdn.example.org/new.jpg') }))])],
+  ['Verified club removes the poster of its event', ALLOW,
+    () => commit(users.verifiedA, [updateWrite('poster-event', eventFields('club-a', { imageUrl: NULL }))])],
+  ['Verified club edits an event with a poster and keeps it', ALLOW,
+    () => commit(users.verifiedA, [updateWrite('poster-event', eventFields('club-a', { title: str('Chess Finals') }))])],
+  ['Verified club creates an event with an http poster', DENY,
+    () => commit(users.verifiedA, [createWrite('img-4', eventFields('club-a', { imageUrl: str('http://images.example.com/a.png') }))])],
+  ['Verified club creates an event with a non-web poster address', DENY,
+    () => commit(users.verifiedA, [createWrite('img-5', eventFields('club-a', { imageUrl: str('javascript:alert(1)') }))])],
+  ['Verified club creates an event with a poster address without a host', DENY,
+    () => commit(users.verifiedA, [createWrite('img-6', eventFields('club-a', { imageUrl: str('https://') }))])],
+  ['Verified club creates an event with a poster address with spaces', DENY,
+    () => commit(users.verifiedA, [createWrite('img-7', eventFields('club-a', { imageUrl: str('https://example.com/my poster.png') }))])],
+  ['Verified club creates an event with an empty poster address', DENY,
+    () => commit(users.verifiedA, [createWrite('img-8', eventFields('club-a', { imageUrl: str('') }))])],
+  ['Verified club creates an event with a poster address over 2048 characters', DENY,
+    () => commit(users.verifiedA, [createWrite('img-9', eventFields('club-a', { imageUrl: str(`https://example.com/${'a'.repeat(2029)}`) }))])],
+  ['Verified club creates an event with a 2048-character poster address', ALLOW,
+    () => commit(users.verifiedA, [createWrite('img-10', eventFields('club-a', { imageUrl: str(`https://example.com/${'a'.repeat(2028)}`) }))])],
+  ['Verified club creates an event with a number as poster', DENY,
+    () => commit(users.verifiedA, [createWrite('img-11', eventFields('club-a', { imageUrl: int(7) }))])],
+  ['Verified club sets an invalid poster on its event', DENY,
+    () => commit(users.verifiedA, [updateWrite('poster-event', eventFields('club-a', { imageUrl: str('ftp://example.com/a.png') }))])],
+  ["Verified club changes another club's poster", DENY,
+    () => commit(users.verifiedC, [updateWrite('poster-event', eventFields('club-a', { imageUrl: NULL }))])],
+  ['Unverified club creates an event with a valid poster', DENY,
+    () => commit(users.unverifiedB, [createWrite('img-12', eventFields('club-b', { imageUrl: str(POSTER) }))])],
+  ['Verified student creates an event with a valid poster', DENY,
+    () => commit(users.studentA, [createWrite('img-13', eventFields('student-a', { imageUrl: str(POSTER) }))])],
 
   // Roles and events ----------------------------------------------------------
   ['Club with a club profile creates its own event', ALLOW,

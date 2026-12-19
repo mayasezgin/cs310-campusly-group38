@@ -79,6 +79,7 @@ class FakeEventRepository implements EventRepository {
       category: event.category,
       organizerName: event.organizerName,
       imagePathOrUrl: event.imagePathOrUrl,
+      imageUrl: event.imageUrl,
       // Like Firestore, the owner and creation time never change.
       ownerId: existing.ownerId,
       createdAt: existing.createdAt,

@@ -11,6 +11,7 @@ import '../../theme/club_theme.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../widgets/club_event_card.dart';
+import '../../widgets/event_poster.dart';
 import '../../widgets/primary_button.dart';
 import 'add_event_screen.dart';
 
@@ -372,6 +373,14 @@ class _EventPreviewSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox(
+              height: 140,
+              child: EventPoster(
+                event: event,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text(event.title, style: AppTextStyles.sectionTitle(context)),
             const SizedBox(height: AppSpacing.md),
             ListTile(

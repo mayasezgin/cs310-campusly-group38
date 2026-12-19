@@ -1,13 +1,25 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../state/saved_events.dart';
 import '../state/user_preferences.dart';
-import 'event_details_screen.dart';
-import '../theme/campusly_style.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_text_styles.dart';
+import '../utils/date_labels.dart';
+import '../utils/event_category_labels.dart';
+import '../widgets/campusly_chip.dart';
+import '../widgets/campusly_search_field.dart';
+import '../widgets/compact_event_card.dart';
+import '../widgets/event_poster.dart';
 import '../widgets/student_data_state.dart';
-import '../widgets/event_card.dart';
+import 'event_details_screen.dart';
 
+/// The Events tab: search, category filters, the next event as a featured
+/// card, and every other event as a compact row.
 class EventsScreen extends StatefulWidget {
   const EventsScreen({
     super.key,
@@ -19,6 +31,7 @@ class EventsScreen extends StatefulWidget {
     this.isLoading = false,
     this.loadError,
     this.onRetry,
+    this.now,
   });
 
   final List<Event> events;
@@ -34,6 +47,9 @@ class EventsScreen extends StatefulWidget {
   final String? loadError;
   final VoidCallback? onRetry;
 
+  /// The current time, for labels such as "Today". Defaults to now.
+  final DateTime? now;
+
   @override
   State<EventsScreen> createState() => _EventsScreenState();
 }
@@ -43,6 +59,9 @@ class _EventsScreenState extends State<EventsScreen> {
   EventCategory? selectedCategory;
 
   late final TextEditingController _searchController;
+
+  /// Lists at least this wide show the event rows in two columns.
+  static const _twoColumnWidth = 720.0;
 
   @override
   void initState() {
@@ -78,24 +97,36 @@ class _EventsScreenState extends State<EventsScreen> {
     widget.userPreferences?.selectEventCategory(category);
   }
 
-  static const cream = CampuslyColors.cream;
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() => searchQuery = '');
+    _selectCategory(null);
+  }
+
+  void _openDetails(Event event) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            EventDetailsScreen(event: event, savedEvents: widget.savedEvents),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    // while events are loading.
     if (widget.isLoading) {
       return const ColoredBox(
-        color: cream,
+        color: AppColors.background,
         child: StudentDataStateView.loading(
           message: 'Loading campus events...',
         ),
       );
     }
 
-    // loading fails.
     if (widget.loadError != null) {
       return ColoredBox(
-        color: cream,
+        color: AppColors.background,
         child: StudentDataStateView.error(
           message: 'Could not load campus events.',
           onRetry: widget.onRetry,
@@ -103,257 +134,273 @@ class _EventsScreenState extends State<EventsScreen> {
       );
     }
 
-    // if no events exist in the data source.
     if (widget.events.isEmpty) {
       return const ColoredBox(
-        color: cream,
+        color: AppColors.background,
         child: StudentDataStateView.empty(
           message: 'No campus events available yet.',
         ),
       );
     }
 
+    final query = searchQuery.trim().toLowerCase();
     final filteredEvents = widget.events.where((event) {
-      final query = searchQuery.trim().toLowerCase();
-
       final matchesSearch =
           event.title.toLowerCase().contains(query) ||
           event.location.toLowerCase().contains(query) ||
           event.organizerName.toLowerCase().contains(query);
-
       final matchesCategory =
           selectedCategory == null || event.category == selectedCategory;
-
       return matchesSearch && matchesCategory;
     }).toList()..sort((a, b) => a.startAt.compareTo(b.startAt));
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
-
-    final horizontalPadding = screenWidth > 1160
-        ? (screenWidth - 1100) / 2
-        : 20.0;
+    // The next event is featured only on the unfiltered list.
+    final isFiltered = query.isNotEmpty || selectedCategory != null;
+    final featured = isFiltered || filteredEvents.isEmpty
+        ? null
+        : filteredEvents.first;
+    final listed = featured == null
+        ? filteredEvents
+        : filteredEvents.skip(1).toList();
+    final now = widget.now ?? DateTime.now();
+    final count = filteredEvents.length;
 
     return ColoredBox(
-      color: cream,
-      child: ListView(
-        padding: EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 24,
-        ),
-        children: [
-          // Campusly 4.0 Events header.
-          const Text(
-            'DISCOVER YOUR CAMPUS',
-            style: TextStyle(
-              color: Color(0xFF638073),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.8,
+      color: AppColors.background,
+      child: ListenableBuilder(
+        listenable: widget.savedEvents,
+        builder: (context, _) => ListView(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter(MediaQuery.sizeOf(context).width),
+            vertical: AppSpacing.lg,
+          ),
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Events', style: AppTextStyles.screenTitle(context)),
             ),
-          ),
-
-          const SizedBox(height: 10),
-
-          const Text(
-            'Campus Events',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF153F34),
+            const SizedBox(height: AppSpacing.md),
+            CampuslySearchField(
+              controller: _searchController,
+              hintText: 'Search events, places or clubs',
+              onChanged: (value) => setState(() => searchQuery = value),
             ),
-          ),
-
-          const SizedBox(height: 6),
-
-          const Text(
-            'Discover what is happening on campus.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF638073)),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Event search bar
-          TextField(
-            controller: _searchController,
-            onChanged: (value) {
-              setState(() {
-                searchQuery = value;
-              });
-            },
-
-            decoration: InputDecoration(
-              hintText: 'Search campus events...',
-              hintStyle: const TextStyle(
-                color: Color(0xFF87958D),
-                fontSize: 14,
+            const SizedBox(height: AppSpacing.md),
+            _CategoryFilters(
+              selected: selectedCategory,
+              onSelected: _selectCategory,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (featured != null) ...[
+              _FeaturedEventCard(
+                event: featured,
+                now: now,
+                isSaved: widget.savedEvents.isSaved(featured.id),
+                onToggleSaved: () => widget.savedEvents.toggle(featured.id),
+                onTap: () => _openDetails(featured),
               ),
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF153F34)),
-              suffixIcon: searchQuery.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() {
-                          searchQuery = '';
-                        });
-                      },
-                      icon: const Icon(Icons.close),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+            if (listed.isNotEmpty || isFiltered)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          isFiltered ? 'Results' : 'More events',
+                          style: AppTextStyles.sectionTitle(context),
+                        ),
+                      ),
                     ),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 18,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Category filters with Campusly 4.0 colors.
-          Wrap(
-            spacing: 9,
-            runSpacing: 9,
-            children: [
-              for (final category in <EventCategory?>[
-                null,
-                ...EventCategory.values,
-              ])
-                _CampuslyFilterChip(
-                  category: category,
-                  selected: selectedCategory == category,
-                  onSelected: () => _selectCategory(category),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Upcoming Events',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF153F34),
-                  ),
+                    Text(
+                      '$count ${count == 1 ? 'event' : 'events'}',
+                      style: AppTextStyles.caption(
+                        context,
+                      )?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                '${filteredEvents.length} '
-                '${filteredEvents.length == 1 ? 'event' : 'events'}',
-                style: const TextStyle(
-                  color: Color(0xFF638073),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          if (filteredEvents.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(
-                child: Text(
-                  'No matching events found.',
-                  style: TextStyle(color: Colors.black54),
-                ),
-              ),
-            ),
-
-          // Responsive event grid with persistent bookmarks.
-          ListenableBuilder(
-            listenable: widget.savedEvents,
-            builder: (context, child) {
-              return LayoutBuilder(
+            if (filteredEvents.isEmpty)
+              _NoMatches(onClear: _clearFilters)
+            else
+              LayoutBuilder(
                 builder: (context, constraints) {
-                  const gap = 16.0;
-                  final twoColumns = constraints.maxWidth >= 700;
-
-                  final cardWidth = twoColumns
-                      ? (constraints.maxWidth - gap) / 2
-                      : constraints.maxWidth;
-
+                  final columns = constraints.maxWidth >= _twoColumnWidth
+                      ? 2
+                      : 1;
+                  final width =
+                      (constraints.maxWidth - AppSpacing.md * (columns - 1)) /
+                      columns;
                   return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.sm,
                     children: [
-                      for (final event in filteredEvents)
+                      for (final event in listed)
                         SizedBox(
-                          width: cardWidth,
-                          child: Stack(
-                            children: [
-                              // Shared event card design.
-                              EventCard(
-                                event: event,
-                                onTap: () {
-                                  Navigator.push<void>(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (context) => EventDetailsScreen(
-                                        event: event,
-                                        savedEvents: widget.savedEvents,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-
-                              // Save or unsave without opening details.
-                              Positioned(
-                                top: 10,
-                                right: 10,
-                                child: Material(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: IconButton(
-                                    tooltip:
-                                        widget.savedEvents.isSaved(event.id)
-                                        ? 'Unsave ${event.title}'
-                                        : 'Save ${event.title}',
-                                    icon: Icon(
-                                      widget.savedEvents.isSaved(event.id)
-                                          ? Icons.bookmark
-                                          : Icons.bookmark_outline,
-                                      color: const Color(0xFF153F34),
-                                    ),
-                                    onPressed: () {
-                                      if (widget.savedEvents.isSaved(
-                                        event.id,
-                                      )) {
-                                        widget.savedEvents.unsave(event.id);
-                                      } else {
-                                        widget.savedEvents.save(event.id);
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-
-                              // Existing event urgency indicator.
-                              Positioned(
-                                top: 73,
-                                right: 10,
-                                child: _EventUrgencyBadge(event: event),
-                              ),
-                            ],
+                          width: width,
+                          child: CompactEventCard(
+                            event: event,
+                            now: now,
+                            isSaved: widget.savedEvents.isSaved(event.id),
+                            onToggleSaved: () =>
+                                widget.savedEvents.toggle(event.id),
+                            onTap: () => _openDetails(event),
                           ),
                         ),
                     ],
                   );
                 },
-              );
-            },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "All" and one chip per category, in a single row that scrolls sideways.
+class _CategoryFilters extends StatelessWidget {
+  const _CategoryFilters({required this.selected, required this.onSelected});
+
+  final EventCategory? selected;
+  final ValueChanged<EventCategory?> onSelected;
+
+  static const _allTone = (
+    background: AppColors.dining,
+    foreground: AppColors.primary,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final category in <EventCategory?>[
+            null,
+            ...EventCategory.values,
+          ]) ...[
+            if (category != null) const SizedBox(width: AppSpacing.sm),
+            CampuslyChip(
+              label: category == null ? 'All' : categoryLabel(category),
+              selected: selected == category,
+              tone: category == null
+                  ? _allTone
+                  : AppColors.eventCategory(category),
+              onSelected: (_) => onSelected(category),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The next upcoming event, with a large poster.
+class _FeaturedEventCard extends StatelessWidget {
+  const _FeaturedEventCard({
+    required this.event,
+    required this.now,
+    required this.isSaved,
+    required this.onToggleSaved,
+    required this.onTap,
+  });
+
+  final Event event;
+  final DateTime now;
+  final bool isSaved;
+  final VoidCallback onToggleSaved;
+  final VoidCallback onTap;
+
+  /// The poster is 16:9, but never taller than this on wide screens.
+  static const _maxPosterHeight = 260.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final tone = AppColors.eventCategory(event.category);
+
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.hero)),
+        side: AppBorders.hairline,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) => SizedBox(
+                    height: math.min(
+                      constraints.maxWidth * 9 / 16,
+                      _maxPosterHeight,
+                    ),
+                    child: EventPoster(event: event),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'NEXT UP · '
+                        '${eventWhenLabel(event.startAt, event.endAt, now).toUpperCase()}',
+                        style: AppTextStyles.eyebrow(
+                          context,
+                        )?.copyWith(color: tone.foreground),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        event.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleLarge?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${event.location} · ${event.organizerName}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Saves without opening the details.
+          PositionedDirectional(
+            top: AppSpacing.sm,
+            end: AppSpacing.sm,
+            child: Material(
+              color: AppColors.surface,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: isSaved
+                    ? 'Unsave ${event.title}'
+                    : 'Save ${event.title}',
+                onPressed: onToggleSaved,
+                color: AppColors.primary,
+                icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_outline),
+              ),
+            ),
           ),
         ],
       ),
@@ -361,122 +408,32 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 }
 
-class _EventUrgencyBadge extends StatelessWidget {
-  const _EventUrgencyBadge({required this.event});
+/// Shown when no event matches the search and category.
+class _NoMatches extends StatelessWidget {
+  const _NoMatches({required this.onClear});
 
-  final Event event;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-
-    String label;
-    Color background;
-    Color textColor;
-
-    if (!now.isBefore(event.endAt)) {
-      label = 'Ended';
-      background = const Color(0xFFECECEC);
-      textColor = const Color(0xFF666666);
-    } else if (!now.isBefore(event.startAt)) {
-      label = 'Happening now';
-      background = const Color(0xFFFCE8E6);
-      textColor = const Color(0xFFA52D29);
-    } else {
-      final timeLeft = event.startAt.difference(now);
-
-      if (timeLeft <= const Duration(hours: 24)) {
-        label = 'Within 24 hours';
-        background = const Color(0xFFFCE8E6);
-        textColor = const Color(0xFFA52D29);
-      } else if (timeLeft <= const Duration(hours: 72)) {
-        label = 'Within 3 days';
-        background = const Color(0xFFFFF2D9);
-        textColor = const Color(0xFF995F13);
-      } else {
-        label = 'Coming up';
-        background = const Color(0xFFE5EBDD);
-        textColor = const Color(0xFF244D43);
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: textColor,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _CampuslyFilterChip extends StatelessWidget {
-  const _CampuslyFilterChip({
-    required this.category,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final EventCategory? category;
-  final bool selected;
-  final VoidCallback onSelected;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    late final String label;
-    late final Color background;
-    late final Color foreground;
-
-    switch (category) {
-      case null:
-        label = 'All';
-        background = const Color(0xFFDCEEE0);
-        foreground = const Color(0xFF153F34);
-
-      case EventCategory.academic:
-        label = 'Academic';
-        background = const Color(0xFFEAE3FB);
-        foreground = const Color(0xFF6740A1);
-
-      case EventCategory.social:
-        label = 'Social';
-        background = const Color(0xFFFCE4D4);
-        foreground = const Color(0xFFA34C2C);
-
-      case EventCategory.sports:
-        label = 'Sports';
-        background = const Color(0xFFE6F4B5);
-        foreground = const Color(0xFF476B20);
-
-      case EventCategory.clubs:
-        label = 'Clubs';
-        background = const Color(0xFFDFEAFC);
-        foreground = const Color(0xFF355DA0);
-    }
-
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      backgroundColor: background,
-      selectedColor: foreground,
-      showCheckmark: false,
-      side: BorderSide.none,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : foreground,
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+      child: Column(
+        children: [
+          Text(
+            'No matching events found.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.body(
+              context,
+            )?.copyWith(color: AppColors.muted),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: onClear,
+            child: const Text('Clear search and filters'),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     );
   }
 }

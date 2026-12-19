@@ -11,6 +11,8 @@ import 'package:campusly/screens/event_details_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/state/saved_events.dart';
 import 'package:campusly/theme/app_theme.dart';
+import 'package:campusly/widgets/compact_event_card.dart';
+import 'package:campusly/widgets/event_poster.dart';
 
 import 'fakes/community_fixtures.dart';
 
@@ -319,22 +321,52 @@ void main() {
       expect(find.text('Fourth Event'), findsNothing);
     });
 
-    testWidgets('a row shows the date, time and place', (tester) async {
+    testWidgets('a row shows the poster, date, time and place', (tester) async {
       final semantics = tester.ensureSemantics();
       await showHome(tester, events: events);
 
-      // The badge shows "JAN 10"; screen readers hear the full date as part
-      // of the row.
-      expect(find.text('JAN'), findsNWidgets(3));
-      expect(find.text('10'), findsOneWidget);
+      // The row shows "Thu 10 Jan · 10:30"; screen readers hear the date
+      // written out as part of the row.
+      expect(find.text('Thu 10 Jan · 10:30'), findsOneWidget);
+      // Events without a poster show their category artwork.
+      expect(find.byType(EventPoster), findsNWidgets(3));
       expect(
         find.bySemanticsLabel(
-          RegExp('Thursday, 10 January.*First Event', dotAll: true),
+          RegExp(
+            'Thursday, 10 January at 10:30.*First Event.*Student Center',
+            dotAll: true,
+          ),
         ),
         findsOneWidget,
       );
-      expect(find.text('10:30 · Student Center'), findsOneWidget);
+      expect(find.text('Student Center'), findsNWidgets(3));
       semantics.dispose();
+    });
+
+    testWidgets('rows with a poster thumbnail are no taller than before', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await showHome(
+        tester,
+        events: [
+          _event(
+            '1',
+            'Chess',
+            DateTime(2030, 1, 10, 10, 30),
+          ).copyWith(imageUrl: 'https://images.example.com/chess.png'),
+        ],
+      );
+
+      // The rows with a date badge were 80 high with a one-line title.
+      final row = find.byType(CompactEventCard);
+      expect(tester.getSize(row).height, lessThanOrEqualTo(80));
+      expect(
+        find.descendant(of: row, matching: find.byType(EventPoster)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the bookmark saves and unsaves the event', (tester) async {

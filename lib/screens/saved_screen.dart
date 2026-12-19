@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../state/saved_events.dart';
+import '../theme/app_colors.dart';
 import '../theme/campusly_style.dart';
+import '../widgets/event_poster.dart';
 import 'event_details_screen.dart';
 
 const _green = Color(0xFF153F34);
@@ -270,7 +272,7 @@ class _SavedEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _SavedCategoryStyle.fromCategory(event.category);
+    final palette = AppColors.eventCategory(event.category);
 
     const months = [
       'JAN',
@@ -318,46 +320,32 @@ class _SavedEventCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // CATEGORY-COLORED HEADER
-                Container(
-                  height: 104,
-                  width: double.infinity,
-                  color: palette.background,
+                // POSTER, OR THE CATEGORY ARTWORK, WITH THE DATE.
+                SizedBox(
+                  height: 120,
                   child: Stack(
+                    fit: StackFit.expand,
                     children: [
+                      EventPoster(event: event),
                       Positioned(
-                        right: 18,
-                        top: -10,
-                        child: Icon(
-                          palette.icon,
-                          size: 118,
-                          color: palette.foreground.withValues(alpha: 0.15),
-                        ),
-                      ),
-
-                      Positioned(
-                        left: 18,
-                        top: 16,
-                        child: Text(
-                          palette.label,
-                          style: TextStyle(
-                            color: palette.foreground,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+                        left: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
                           ),
-                        ),
-                      ),
-
-                      Positioned(
-                        left: 18,
-                        bottom: 15,
-                        child: Text(
-                          date,
-                          style: TextStyle(
-                            color: palette.foreground,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            date,
+                            style: TextStyle(
+                              color: palette.foreground,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -471,56 +459,5 @@ class _SavedEventCard extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-// CATEGORY COLORS MATCH THE EVENTS DESIGN.
-class _SavedCategoryStyle {
-  const _SavedCategoryStyle({
-    required this.background,
-    required this.foreground,
-    required this.icon,
-    required this.label,
-  });
-
-  final Color background;
-  final Color foreground;
-  final IconData icon;
-  final String label;
-
-  static _SavedCategoryStyle fromCategory(EventCategory category) {
-    switch (category) {
-      case EventCategory.academic:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFEAE3FB),
-          foreground: Color(0xFF6740A1),
-          icon: Icons.school_outlined,
-          label: 'ACADEMIC',
-        );
-
-      case EventCategory.social:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFFCE4D4),
-          foreground: Color(0xFFA34C2C),
-          icon: Icons.celebration_outlined,
-          label: 'SOCIAL',
-        );
-
-      case EventCategory.sports:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFE6F4B5),
-          foreground: Color(0xFF476B20),
-          icon: Icons.sports_basketball_outlined,
-          label: 'SPORTS',
-        );
-
-      case EventCategory.clubs:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFDFEAFC),
-          foreground: Color(0xFF355DA0),
-          icon: Icons.groups_outlined,
-          label: 'CLUBS',
-        );
-    }
   }
 }
