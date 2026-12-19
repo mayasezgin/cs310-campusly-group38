@@ -7,6 +7,7 @@ import 'club/club_login_screen.dart';
 import '../theme/campusly_style.dart';
 import '../models/event.dart';
 import '../widgets/student_data_state.dart';
+import '../widgets/campusly_wordmark.dart';
 import '../models/menu.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -85,25 +86,7 @@ class HomeScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Campus',
-                              style: TextStyle(color: brandGreen),
-                            ),
-                            TextSpan(
-                              text: 'ly',
-                              style: TextStyle(color: Color(0xFFF36A42)),
-                            ),
-                          ],
-                        ),
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.5,
-                        ),
-                      ),
+                      const CampuslyWordmark(),
                       const Text(
                         'YOUR CAMPUS, CONNECTED.',
                         style: TextStyle(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/showcase_provider.dart';
+import '../theme/app_colors.dart';
 
 class ShowcaseDetailsScreen extends StatelessWidget {
   const ShowcaseDetailsScreen({super.key, required this.showcaseId});
@@ -10,7 +11,7 @@ class ShowcaseDetailsScreen extends StatelessWidget {
   final String showcaseId;
 
   static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
+  static const cream = AppColors.background;
   static const muted = Color(0xFF638073);
   static const purple = Color(0xFF6740A1);
   static const lightPurple = Color(0xFFEAE3FB);

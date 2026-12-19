@@ -1,44 +1,34 @@
 import 'package:flutter/material.dart';
 
 import '../models/event.dart';
+import '../widgets/campusly_card.dart';
+import 'app_colors.dart';
+import 'app_sizes.dart';
 import 'app_spacing.dart';
+import 'app_text_styles.dart';
+import 'app_theme.dart';
 
-/// The new Campusly palette, used by the club screens.
+/// Names the club screens use for the Campusly palette.
+///
+/// Every value comes from [AppColors]; prefer [AppColors] in new code.
 abstract final class ClubPalette {
-  static const primary = Color(0xFF153F34);
-  static const accent = Color(0xFFD8F48A);
-  static const background = Color(0xFFF4F5F1);
-  static const ink = Color(0xFF172E29);
-  static const muted = Color(0xFF68756D);
-  static const line = Color(0xFFE4E8E2);
+  static const primary = AppColors.primary;
+  static const accent = AppColors.accent;
+  static const background = AppColors.background;
+  static const ink = AppColors.ink;
+  static const muted = AppColors.muted;
+  static const line = AppColors.line;
 
   /// Soft green for small highlights, from the Dining color.
-  static const mint = Color(0xFFDCEEE0);
+  static const mint = AppColors.dining;
 
   /// Background and text color for each event category.
-  static ({Color background, Color foreground}) category(
-    EventCategory category,
-  ) => switch (category) {
-    EventCategory.academic => (
-      background: const Color(0xFFEAE3FB),
-      foreground: const Color(0xFF6B49AC),
-    ),
-    EventCategory.social => (
-      background: const Color(0xFFFCE4D4),
-      foreground: const Color(0xFFA84C24),
-    ),
-    EventCategory.sports => (
-      background: const Color(0xFFDFEAFC),
-      foreground: const Color(0xFF285EAA),
-    ),
-    EventCategory.clubs => (
-      background: const Color(0xFFDCEEE0),
-      foreground: const Color(0xFF255B43),
-    ),
-  };
+  static CategoryTone category(EventCategory category) =>
+      AppColors.eventCategory(category);
 }
 
-/// Applies the new palette to the club screens below it.
+/// Applies the Campusly theme to the club screens below it, with the two
+/// club-only touches: full-width outlined buttons and floating snack bars.
 ///
 /// Wraps a club route, so the screen, its dialogs and its bottom sheets all
 /// use the same colors.
@@ -48,54 +38,19 @@ class ClubTheme extends StatelessWidget {
   final Widget child;
 
   static ThemeData of(ThemeData base) {
-    final colors = base.colorScheme.copyWith(
-      primary: ClubPalette.primary,
-      onPrimary: Colors.white,
-      secondaryContainer: ClubPalette.mint,
-      onSecondaryContainer: ClubPalette.primary,
-      tertiaryContainer: ClubPalette.accent,
-      onTertiaryContainer: ClubPalette.primary,
-      surface: ClubPalette.background,
-      onSurface: ClubPalette.ink,
-      onSurfaceVariant: ClubPalette.muted,
-      outlineVariant: ClubPalette.line,
-      surfaceContainerLow: Colors.white,
-      surfaceContainerHigh: Colors.white,
-    );
-    final rounded = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-    );
-    return base.copyWith(
-      colorScheme: colors,
-      scaffoldBackgroundColor: ClubPalette.background,
-      textTheme: base.textTheme.apply(
-        bodyColor: ClubPalette.ink,
-        displayColor: ClubPalette.ink,
-      ),
-      appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: ClubPalette.background,
-        foregroundColor: ClubPalette.primary,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-      ),
-      dialogTheme: base.dialogTheme.copyWith(
-        backgroundColor: Colors.white,
-        shape: rounded,
-      ),
-      bottomSheetTheme: base.bottomSheetTheme.copyWith(
-        backgroundColor: ClubPalette.background,
-      ),
-      snackBarTheme: base.snackBarTheme.copyWith(
-        backgroundColor: ClubPalette.primary,
+    final theme = campuslyTheme(base);
+    return theme.copyWith(
+      snackBarTheme: theme.snackBarTheme.copyWith(
         behavior: SnackBarBehavior.floating,
-        shape: rounded,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: ClubPalette.line),
-          backgroundColor: Colors.white,
-          shape: rounded,
+        style: theme.outlinedButtonTheme.style?.copyWith(
+          minimumSize: const WidgetStatePropertyAll(
+            Size.fromHeight(AppSizes.control),
+          ),
         ),
       ),
     );
@@ -130,8 +85,8 @@ class ClubHero extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: ClubPalette.primary,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(AppRadius.hero),
       ),
       child: Stack(
         children: [
@@ -145,7 +100,7 @@ class ClubHero extends StatelessWidget {
               child: const Icon(
                 Icons.emergency,
                 size: 150,
-                color: ClubPalette.accent,
+                color: AppColors.accent,
               ),
             ),
           ),
@@ -161,11 +116,9 @@ class ClubHero extends StatelessWidget {
               children: [
                 Text(
                   eyebrow.toUpperCase(),
-                  style: textTheme.labelSmall?.copyWith(
-                    color: ClubPalette.accent,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                  ),
+                  style: AppTextStyles.eyebrow(
+                    context,
+                  )?.copyWith(color: AppColors.accent),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Padding(
@@ -175,8 +128,6 @@ class ClubHero extends StatelessWidget {
                     title,
                     style: textTheme.headlineMedium?.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.8,
                       height: 1.1,
                     ),
                   ),
@@ -186,7 +137,7 @@ class ClubHero extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFFD6E6D8),
+                      color: AppColors.onPrimaryMuted,
                     ),
                   ),
                 ],
@@ -204,6 +155,8 @@ class ClubHero extends StatelessWidget {
 }
 
 /// White rounded card with a thin border, used to group content.
+///
+/// Same as [CampuslyCard]; kept so the club screens don't change.
 class ClubPanel extends StatelessWidget {
   const ClubPanel({
     super.key,
@@ -215,15 +168,6 @@ class ClubPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: ClubPalette.line),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      CampuslyCard(padding: padding, child: child);
 }

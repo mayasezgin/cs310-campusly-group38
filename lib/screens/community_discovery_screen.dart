@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
 import 'collaboration_screen.dart';
 import 'showcase_screen.dart';
 
@@ -15,7 +16,7 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
   String selectedSection = 'showcase';
 
   static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
+  static const cream = AppColors.background;
 
   @override
   Widget build(BuildContext context) {

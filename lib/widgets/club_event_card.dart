@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/event.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
-import '../theme/club_theme.dart';
 import '../utils/date_labels.dart';
 import '../utils/event_category_labels.dart';
 
@@ -32,7 +33,7 @@ class ClubEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = ClubPalette.category(event.category);
+    final category = AppColors.eventCategory(event.category);
     final time =
         '${timeLabel(TimeOfDay.fromDateTime(event.startAt))}–'
         '${timeLabel(TimeOfDay.fromDateTime(event.endAt))}';
@@ -41,14 +42,14 @@ class ClubEventCard extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: ClubPalette.muted),
+          Icon(icon, size: AppIconSize.xs, color: AppColors.muted),
           const SizedBox(width: AppSpacing.xs + 2),
           Expanded(
             child: Text(
               text,
               style: AppTextStyles.caption(
                 context,
-              )?.copyWith(color: ClubPalette.muted),
+              )?.copyWith(color: AppColors.muted),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -59,10 +60,10 @@ class ClubEventCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: const BorderSide(color: ClubPalette.line),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: AppBorders.hairline,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -76,7 +77,7 @@ class ClubEventCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: category.background,
-                    borderRadius: BorderRadius.circular(AppRadius.md + 2),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
                   ),
                   child: Column(
                     children: [
@@ -124,7 +125,7 @@ class ClubEventCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: ClubPalette.muted),
+                const Icon(Icons.chevron_right, color: AppColors.muted),
               ],
             ),
           ),

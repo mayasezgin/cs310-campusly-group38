@@ -22,13 +22,8 @@ import 'state/event_provider.dart';
 import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
-import 'theme/campusly_style.dart';
 import 'theme/app_theme.dart';
 import 'screens/community_discovery_screen.dart';
-
-const campusGreen = CampuslyColors.green;
-const campusCream = CampuslyColors.cream;
-const campusLightGreen = CampuslyColors.lightGreen;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -85,43 +80,11 @@ class CampuslyApp extends StatelessWidget {
       title: 'Campusly',
       debugShowCheckedModeBanner: false,
 
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'Poppins',
-        scaffoldBackgroundColor: campusCream,
-
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: campusGreen,
-          surface: campusCream,
-        ),
-
-        appBarTheme: const AppBarTheme(
-          backgroundColor: campusCream,
-          foregroundColor: campusGreen,
-          elevation: 0,
-        ),
-
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: campusCream,
-          indicatorColor: campusLightGreen,
-          labelTextStyle: WidgetStateProperty.all(
-            const TextStyle(
-              color: campusGreen,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          iconTheme: WidgetStateProperty.all(
-            const IconThemeData(color: campusGreen),
-          ),
-        ),
-      ),
+      // Colors, typography and component styles for every screen.
+      theme: AppTheme.light(),
 
       home: const _CampuslyNavigation(),
       routes: clubRoutes,
-      // Applies the shared colors and custom font to every screen.
-      builder: (context, child) =>
-          Theme(data: campuslyTheme(Theme.of(context)), child: child!),
     );
   }
 }

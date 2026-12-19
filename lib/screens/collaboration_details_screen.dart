@@ -5,6 +5,7 @@ import '../models/collaboration.dart';
 import '../repositories/data_exception.dart';
 import '../state/collaboration_provider.dart';
 import '../state/collaboration_request_provider.dart';
+import '../theme/app_colors.dart';
 
 class CollaborationDetailsScreen extends StatelessWidget {
   const CollaborationDetailsScreen({super.key, required this.collaborationId});
@@ -12,7 +13,7 @@ class CollaborationDetailsScreen extends StatelessWidget {
   final String collaborationId;
 
   static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
+  static const cream = AppColors.background;
   static const muted = Color(0xFF638073);
   static const blue = Color(0xFF365C9B);
   static const lightBlue = Color(0xFFDFEAFC);

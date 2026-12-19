@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/collaboration.dart';
 import '../state/collaboration_provider.dart';
+import '../theme/app_colors.dart';
 import 'collaboration_details_screen.dart';
 
 class CollaborationScreen extends StatefulWidget {
@@ -32,7 +33,7 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
   }
 
   static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
+  static const cream = AppColors.background;
   static const muted = Color(0xFF638073);
 
   @override

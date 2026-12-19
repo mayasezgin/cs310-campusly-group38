@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_sizes.dart';
+
 /// Shows a simple confirmation dialog with an icon, title, message and a
 /// single button. Completes when the user closes the dialog.
 Future<void> showConfirmationDialog(
@@ -15,7 +17,7 @@ Future<void> showConfirmationDialog(
     builder: (context) {
       final colors = Theme.of(context).colorScheme;
       return AlertDialog(
-        icon: Icon(icon, size: 48, color: colors.primary),
+        icon: Icon(icon, size: AppIconSize.hero, color: colors.primary),
         title: Text(title, textAlign: TextAlign.center),
         content: Text(message, textAlign: TextAlign.center),
         actionsAlignment: MainAxisAlignment.center,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
+import '../../theme/app_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -85,33 +87,39 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-/// Input decoration shared by every Campusly form field.
+/// Input decoration shared by every Campusly form field and search bar.
+///
+/// Colors come from the theme, so the field follows the club theme too.
 InputDecoration campuslyInputDecoration(
   BuildContext context, {
   String? hintText,
+  Widget? prefixIcon,
   Widget? suffixIcon,
 }) {
   final colors = Theme.of(context).colorScheme;
-  OutlineInputBorder border(Color color, [double width = 1]) =>
+  OutlineInputBorder border(Color color, [double width = AppBorders.thin]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md + 2),
+        borderRadius: BorderRadius.circular(AppRadius.input),
         borderSide: BorderSide(color: color, width: width),
       );
 
   return InputDecoration(
     hintText: hintText,
+    prefixIcon: prefixIcon,
+    prefixIconColor: colors.primary,
     suffixIcon: suffixIcon,
+    suffixIconColor: colors.onSurfaceVariant,
     filled: true,
-    fillColor: Colors.white,
+    fillColor: AppColors.surface,
     contentPadding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.lg,
       vertical: AppSpacing.md + 2,
     ),
     border: border(colors.outlineVariant),
     enabledBorder: border(colors.outlineVariant),
-    focusedBorder: border(colors.primary, 1.5),
+    focusedBorder: border(colors.primary, AppBorders.focused),
     errorBorder: border(colors.error),
-    focusedErrorBorder: border(colors.error, 1.5),
+    focusedErrorBorder: border(colors.error, AppBorders.focused),
     errorMaxLines: 2,
   );
 }

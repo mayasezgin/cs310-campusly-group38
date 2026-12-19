@@ -1,18 +1,14 @@
-
 import 'package:flutter/material.dart';
 
-enum StudentDataState {
-  loading,
-  empty,
-  error,
-}
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+
+enum StudentDataState { loading, empty, error }
 
 class StudentDataStateView extends StatelessWidget {
-  const StudentDataStateView.loading({
-    super.key,
-    this.message = 'Loading...',
-  })  : state = StudentDataState.loading,
-        onRetry = null;
+  const StudentDataStateView.loading({super.key, this.message = 'Loading...'})
+    : state = StudentDataState.loading,
+      onRetry = null;
 
   const StudentDataStateView.empty({
     super.key,
@@ -38,7 +34,7 @@ class StudentDataStateView extends StatelessWidget {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -46,14 +42,12 @@ class StudentDataStateView extends StatelessWidget {
               const CircularProgressIndicator()
             else
               Icon(
-                isError
-                    ? Icons.error_outline
-                    : Icons.inbox_outlined,
-                size: 48,
+                isError ? Icons.error_outline : Icons.inbox_outlined,
+                size: AppIconSize.hero,
                 color: colors.primary,
               ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
 
             Text(
               message,
@@ -62,7 +56,7 @@ class StudentDataStateView extends StatelessWidget {
             ),
 
             if (onRetry != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
