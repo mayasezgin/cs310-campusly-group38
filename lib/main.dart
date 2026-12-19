@@ -8,12 +8,12 @@ import 'repositories/firestore_collaboration_repository.dart';
 import 'repositories/firestore_event_repository.dart';
 import 'repositories/firestore_menu_repository.dart';
 import 'repositories/firestore_showcase_repository.dart';
+import 'routes/app_tab.dart';
 import 'routes/club_routes.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/profile/profile_screen.dart';
-import 'screens/saved_screen.dart';
 import 'services/firebase_auth_service.dart';
 import 'services/preferences_service.dart';
 import 'state/club_auth_provider.dart';
@@ -23,6 +23,7 @@ import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
 import 'theme/app_theme.dart';
+import 'widgets/campusly_navigation_bar.dart';
 import 'screens/community_discovery_screen.dart';
 
 Future<void> main() async {
@@ -97,9 +98,7 @@ class _CampuslyNavigation extends StatefulWidget {
 }
 
 class _CampuslyNavigationState extends State<_CampuslyNavigation> {
-  static const _eventsTabIndex = 2;
-
-  int _selectedIndex = 0;
+  int _selectedIndex = AppTab.home.index;
   String _homeSearchQuery = '';
   int _searchRequestId = 0;
 
@@ -109,7 +108,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     setState(() {
       _homeSearchQuery = query;
       _searchRequestId++;
-      _selectedIndex = _eventsTabIndex;
+      _selectedIndex = AppTab.events.index;
     });
   }
 
@@ -118,6 +117,8 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
       _selectedIndex = index;
     });
   }
+
+  void _showEvents() => _selectTab(AppTab.events.index);
 
   @override
   Widget build(BuildContext context) {
@@ -128,84 +129,54 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     final events = context.watch<EventProvider>();
     final menuProvider = context.watch<MenuProvider>();
 
+    Widget screenFor(AppTab tab) => switch (tab) {
+      AppTab.home => HomeScreen(
+        onTabSelected: _selectTab,
+        savedEvents: savedEvents,
+        onSearchSubmitted: _searchFromHome,
+        events: events.upcomingEvents,
+        isLoadingEvents: events.isLoading,
+        eventsLoadError: events.errorMessage,
+        onRetryEvents: events.retry,
+        todayMenu: menuProvider.menuFor(DateTime.now()),
+        isLoadingMenu: menuProvider.isLoading,
+        menuLoadError: menuProvider.errorMessage,
+        onRetryMenu: menuProvider.retry,
+      ),
+      AppTab.events => EventsScreen(
+        events: events.upcomingEvents,
+        savedEvents: savedEvents,
+        userPreferences: userPreferences,
+        homeSearchQuery: _homeSearchQuery,
+        searchRequestId: _searchRequestId,
+        isLoading: events.isLoading,
+        loadError: events.errorMessage,
+        onRetry: events.retry,
+      ),
+      AppTab.community => const CommunityDiscoveryScreen(),
+      AppTab.dining => MenuScreen(
+        menus: menuProvider.menus,
+        isLoading: menuProvider.isLoading,
+        loadError: menuProvider.errorMessage,
+        onRetry: menuProvider.retry,
+      ),
+      // Saved Events opens from here, for guests and signed-in users.
+      AppTab.profile => ProfileScreen(onExploreEvents: _showEvents),
+    };
+
     return Scaffold(
       body: SafeArea(
+        // Keeps every tab alive, so each one keeps its scroll position,
+        // filters and search while another tab is shown.
         child: IndexedStack(
           index: _selectedIndex,
-          children: [
-            HomeScreen(
-              onTabSelected: _selectTab,
-              savedEvents: savedEvents,
-              onSearchSubmitted: _searchFromHome,
-              events: events.upcomingEvents,
-              isLoadingEvents: events.isLoading,
-              eventsLoadError: events.errorMessage,
-              onRetryEvents: events.retry,
-              todayMenu: menuProvider.menuFor(DateTime.now()),
-              isLoadingMenu: menuProvider.isLoading,
-              menuLoadError: menuProvider.errorMessage,
-              onRetryMenu: menuProvider.retry,
-            ),
-
-            MenuScreen(
-              menus: menuProvider.menus,
-              isLoading: menuProvider.isLoading,
-              loadError: menuProvider.errorMessage,
-              onRetry: menuProvider.retry,
-            ),
-
-            EventsScreen(
-              events: events.upcomingEvents,
-              savedEvents: savedEvents,
-              userPreferences: userPreferences,
-              homeSearchQuery: _homeSearchQuery,
-              searchRequestId: _searchRequestId,
-              isLoading: events.isLoading,
-              loadError: events.errorMessage,
-              onRetry: events.retry,
-            ),
-
-            SavedScreen(
-              events: events.events,
-              savedEvents: savedEvents,
-              onExploreEvents: () => _selectTab(_eventsTabIndex),
-              isLoading: events.isLoading,
-              loadError: events.errorMessage,
-              onRetry: events.retry,
-            ),
-            const CommunityDiscoveryScreen(),
-
-            ProfileScreen(onExploreEvents: () => _selectTab(_eventsTabIndex)),
-          ],
+          children: [for (final tab in AppTab.values) screenFor(tab)],
         ),
       ),
 
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: CampuslyNavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(
-            icon: Icon(Icons.restaurant_menu),
-            label: 'Menu',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            label: 'Events',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bookmark_outline),
-            label: 'Saved',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.groups_outlined),
-            label: 'Community',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
-          ),
-        ],
       ),
     );
   }

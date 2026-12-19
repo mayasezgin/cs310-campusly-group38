@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:campusly/models/event.dart';
+import 'package:campusly/routes/app_tab.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/state/saved_events.dart';
 import 'package:campusly/widgets/event_card.dart';
@@ -154,7 +155,7 @@ void main() {
     );
   });
 
-  testWidgets('Full menu selects the Cafeteria tab', (tester) async {
+  testWidgets('Full menu selects the Dining tab', (tester) async {
     int? selectedTab;
 
     await showHome(
@@ -173,6 +174,35 @@ void main() {
     await tester.tap(menuButton);
     await tester.pump();
 
-    expect(selectedTab, 1);
+    expect(selectedTab, AppTab.dining.index);
+  });
+
+  testWidgets('Home has no Club login shortcut', (tester) async {
+    await showHome(tester, events: const []);
+
+    expect(find.text('Club login'), findsNothing);
+    expect(find.text('Clubs'), findsNothing);
+  });
+
+  testWidgets('Home shortcuts select the matching tabs', (tester) async {
+    final selectedTabs = <int>[];
+    await showHome(tester, events: const [], onTabSelected: selectedTabs.add);
+
+    for (final label in ['Dining', 'Events', 'Community']) {
+      final shortcut = find.descendant(
+        of: find.byType(InkWell),
+        matching: find.text(label),
+      );
+      await tester.ensureVisible(shortcut);
+      await tester.pumpAndSettle();
+      await tester.tap(shortcut);
+      await tester.pump();
+    }
+
+    expect(selectedTabs, [
+      AppTab.dining.index,
+      AppTab.events.index,
+      AppTab.community.index,
+    ]);
   });
 }

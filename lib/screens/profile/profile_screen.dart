@@ -5,7 +5,6 @@ import '../../models/club_account.dart';
 import '../../state/club_auth_provider.dart';
 import '../../state/collaboration_provider.dart';
 import '../../state/collaboration_request_provider.dart';
-import '../../state/event_provider.dart';
 import '../../state/saved_events.dart';
 import '../../state/showcase_provider.dart';
 import '../../theme/app_spacing.dart';
@@ -15,7 +14,7 @@ import '../club/club_dashboard_screen.dart';
 import '../club/club_signup_screen.dart';
 import '../community/community_widgets.dart';
 import '../community/my_community_screen.dart';
-import '../saved_screen.dart';
+import '../saved_events_page.dart';
 import 'account_flow_screen.dart';
 
 /// The Profile tab: the account (login, sign-up, logout), saved events, and
@@ -246,31 +245,10 @@ class _SavedEventsTile extends StatelessWidget {
     final count = saved.savedIds.length;
     return _ProfileTile(
       icon: Icons.bookmark_outline,
-      title: 'Saved Events',
+      title: SavedEventsPage.title,
       subtitle: count == 1 ? '1 saved event' : '$count saved events',
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (pageContext) {
-            final events = pageContext.watch<EventProvider>();
-            return Scaffold(
-              appBar: AppBar(title: const Text('Saved Events')),
-              body: SafeArea(
-                child: SavedScreen(
-                  events: events.events,
-                  savedEvents: pageContext.read<SavedEvents>(),
-                  onExploreEvents: () {
-                    Navigator.of(pageContext).pop();
-                    onExploreEvents();
-                  },
-                  isLoading: events.isLoading,
-                  loadError: events.errorMessage,
-                  onRetry: events.retry,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+      onTap: () =>
+          SavedEventsPage.open(context, onExploreEvents: onExploreEvents),
     );
   }
 }

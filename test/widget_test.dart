@@ -2,9 +2,11 @@ import 'package:campusly/data/sample_events.dart';
 import 'package:campusly/data/sample_menus.dart';
 import 'package:campusly/main.dart';
 import 'package:campusly/models/event.dart';
+import 'package:campusly/routes/app_tab.dart';
 import 'package:campusly/screens/events_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/screens/menu_screen.dart';
+import 'package:campusly/screens/profile/profile_screen.dart';
 import 'package:campusly/screens/saved_screen.dart';
 import 'package:campusly/state/event_provider.dart';
 import 'package:campusly/state/menu_provider.dart';
@@ -58,10 +60,10 @@ void main() {
 
     const screens = {
       'Home': HomeScreen,
-      'Menu': MenuScreen,
       'Events': EventsScreen,
-      'Saved': SavedScreen,
       'Community': CommunityDiscoveryScreen,
+      'Dining': MenuScreen,
+      'Profile': ProfileScreen,
     };
 
     void expectVisibleScreen(String selectedTab) {
@@ -71,11 +73,13 @@ void main() {
           screen.key == selectedTab ? findsOneWidget : findsNothing,
         );
       }
+      // Saved Events is a page opened from Profile, never a tab.
+      expect(find.byType(SavedScreen), findsNothing);
     }
 
     expectVisibleScreen('Home');
 
-    for (final label in ['Menu', 'Events', 'Saved', 'Community', 'Home']) {
+    for (final label in ['Events', 'Community', 'Dining', 'Profile', 'Home']) {
       final destination = find.widgetWithText(NavigationDestination, label);
       await tester.tap(destination);
       await tester.pumpAndSettle();
@@ -106,10 +110,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Saved is not a tab: it opens from Profile.
+    Future<void> openSaved() async {
+      await openTab('Profile');
+      // Profile builds its list lazily, so scroll until the row exists.
+      final tile = find.text('Saved Events');
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ProfileScreen),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+
     const title = 'Study Skills Workshop';
     // Every Events card uses the same bookmark tooltip, so look inside the
-    // Study Skills Workshop card. Only the visible tab is searched, so this
-    // finds the Events card there and the Saved card on the Saved tab.
+    // Study Skills Workshop card. Only the visible screen is searched, so
+    // this finds the Events card there and the Saved card on Saved Events.
 
     final savedCard = find.widgetWithText(Card, title);
 
@@ -119,7 +140,7 @@ void main() {
 
     final explore = find.widgetWithText(FilledButton, 'Explore Events');
 
-    await openTab('Saved');
+    await openSaved();
     await tester.tap(explore);
     await tester.pumpAndSettle();
     expect(find.byType(EventsScreen), findsOneWidget);
@@ -127,14 +148,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
+      AppTab.events.index,
     );
 
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(unsave, findsOneWidget);
 
-    await openTab('Saved');
+    await openSaved();
     expect(savedCard, findsOneWidget);
     await tester.tap(
       find.descendant(of: savedCard, matching: find.text('Remove')),

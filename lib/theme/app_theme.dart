@@ -99,19 +99,27 @@ abstract final class AppTheme {
         titleTextStyle: sized.titleLarge?.copyWith(color: AppColors.primary),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: AppSizes.navigationBar,
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.dining,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => sized.labelMedium?.copyWith(
-            color: AppColors.primary,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
+        indicatorColor: AppColors.primary,
+        indicatorShape: const StadiumBorder(),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return sized.labelMedium?.copyWith(
+            fontSize: AppTypography.navigationLabelSize,
+            color: selected ? AppColors.primary : AppColors.muted,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: AppIconSize.lg,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.accent
+                : AppColors.muted,
           ),
-        ),
-        iconTheme: const WidgetStatePropertyAll(
-          IconThemeData(color: AppColors.primary, size: AppIconSize.lg),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

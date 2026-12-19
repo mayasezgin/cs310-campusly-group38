@@ -3,7 +3,8 @@ import '../data/sample_events.dart';
 import '../widgets/event_card.dart';
 import '../state/saved_events.dart';
 import 'event_details_screen.dart';
-import 'club/club_login_screen.dart';
+import '../routes/app_tab.dart';
+import 'saved_events_page.dart';
 import '../theme/campusly_style.dart';
 import '../models/event.dart';
 import '../widgets/student_data_state.dart';
@@ -26,6 +27,7 @@ class HomeScreen extends StatelessWidget {
     this.onRetryMenu,
   });
 
+  /// Switches the bottom navigation to a tab, given as an [AppTab] index.
   final ValueChanged<int>? onTabSelected;
   final SavedEvents savedEvents;
   final ValueChanged<String>? onSearchSubmitted;
@@ -265,7 +267,8 @@ class HomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 20),
                       FilledButton.icon(
-                        onPressed: () => onTabSelected?.call(2),
+                        onPressed: () =>
+                            onTabSelected?.call(AppTab.events.index),
                         style: FilledButton.styleFrom(
                           backgroundColor: limeAccent,
                           foregroundColor: heroGreen,
@@ -311,29 +314,15 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 28),
 
-            // Campusly 4.0 quick access
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Explore campus',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF153F34),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pushNamed(context, ClubLoginScreen.routeName);
-                  },
-                  icon: const Icon(Icons.login, size: 18),
-                  label: const Text('Club login'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF153F34),
-                  ),
-                ),
-              ],
+            // Campusly 4.0 quick access. Login and the club dashboard live
+            // in the Profile tab.
+            const Text(
+              'Explore campus',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF153F34),
+              ),
             ),
 
             const SizedBox(height: 14),
@@ -357,7 +346,7 @@ class HomeScreen extends StatelessWidget {
                         label: 'Dining',
                         backgroundColor: const Color(0xFFDCEEE0),
                         foregroundColor: const Color(0xFF175638),
-                        onTap: () => onTabSelected?.call(1),
+                        onTap: () => onTabSelected?.call(AppTab.dining.index),
                       ),
                     ),
                     SizedBox(
@@ -367,22 +356,18 @@ class HomeScreen extends StatelessWidget {
                         label: 'Events',
                         backgroundColor: const Color(0xFFDFEAFC),
                         foregroundColor: const Color(0xFF355DA0),
-                        onTap: () => onTabSelected?.call(2),
+                        onTap: () => onTabSelected?.call(AppTab.events.index),
                       ),
                     ),
                     SizedBox(
                       width: tileWidth,
                       child: _HomeShortcut(
                         icon: Icons.groups_outlined,
-                        label: 'Clubs',
+                        label: 'Community',
                         backgroundColor: const Color(0xFFEAE3FB),
                         foregroundColor: const Color(0xFF6740A1),
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            ClubLoginScreen.routeName,
-                          );
-                        },
+                        onTap: () =>
+                            onTabSelected?.call(AppTab.community.index),
                       ),
                     ),
                     SizedBox(
@@ -392,7 +377,11 @@ class HomeScreen extends StatelessWidget {
                         label: 'Saved',
                         backgroundColor: const Color(0xFFFCE4D4),
                         foregroundColor: const Color(0xFFA34C2C),
-                        onTap: () => onTabSelected?.call(3),
+                        onTap: () => SavedEventsPage.open(
+                          context,
+                          onExploreEvents: () =>
+                              onTabSelected?.call(AppTab.events.index),
+                        ),
                       ),
                     ),
                   ],
@@ -416,7 +405,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => onTabSelected?.call(1),
+                  onPressed: () => onTabSelected?.call(AppTab.dining.index),
                   icon: const Icon(Icons.arrow_outward, size: 17),
                   label: const Text('Full menu'),
                   style: TextButton.styleFrom(
@@ -606,7 +595,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => onTabSelected?.call(2),
+                  onPressed: () => onTabSelected?.call(AppTab.events.index),
                   icon: const Icon(Icons.arrow_outward, size: 17),
                   label: const Text('See all'),
                   style: TextButton.styleFrom(
@@ -703,12 +692,21 @@ class _HomeShortcut extends StatelessWidget {
             children: [
               Icon(icon, color: foregroundColor, size: 30),
               const SizedBox(height: 12),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: foregroundColor,
+              // One line, scaled down only if large text would not fit the
+              // tile, so a long label like "Community" cannot overflow it.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: foregroundColor,
+                    ),
+                  ),
                 ),
               ),
             ],

@@ -12,6 +12,9 @@ abstract final class AppTypography {
   static const serifFamily = 'Georgia';
   static const serifFallback = ['Times New Roman', 'Noto Serif', 'serif'];
 
+  /// Size of the bottom navigation labels.
+  static const double navigationLabelSize = 12;
+
   /// Applies the Campusly weights, letter spacing and line heights to the
   /// platform's [base] text theme, keeping its font family and sizes.
   ///

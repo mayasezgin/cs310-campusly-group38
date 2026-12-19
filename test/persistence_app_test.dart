@@ -2,6 +2,7 @@ import 'package:campusly/data/sample_events.dart';
 import 'package:campusly/data/sample_menus.dart';
 import 'package:campusly/main.dart';
 import 'package:campusly/repositories/data_exception.dart';
+import 'package:campusly/screens/profile/profile_screen.dart';
 import 'package:campusly/screens/saved_screen.dart';
 import 'package:campusly/services/preferences_service.dart';
 import 'package:campusly/state/event_provider.dart';
@@ -64,6 +65,23 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens Saved Events from the Profile tab, since Saved is not a tab.
+Future<void> openSavedEvents(WidgetTester tester) async {
+  await openTab(tester, 'Profile');
+  // Profile builds its list lazily, so scroll until the row exists.
+  final tile = find.text('Saved Events');
+  await tester.scrollUntilVisible(
+    tile,
+    200,
+    scrollable: find.descendant(
+      of: find.byType(ProfileScreen),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.tap(tile);
+  await tester.pumpAndSettle();
+}
+
 Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
 
 bool isChipSelected(WidgetTester tester, String label) =>
@@ -95,7 +113,7 @@ void main() {
       expect(find.byTooltip('Unsave Pickup Basketball'), findsOneWidget);
       expect(find.text('Campus Game Night'), findsNothing);
 
-      await openTab(tester, 'Saved');
+      await openSavedEvents(tester);
       expect(savedCard('Pickup Basketball'), findsOneWidget);
     });
 
@@ -130,7 +148,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Save $title'));
       await tester.pumpAndSettle();
-      await openTab(tester, 'Saved');
+      await openSavedEvents(tester);
       await tester.tap(
         find.descendant(of: savedCard(title), matching: find.text('Remove')),
       );
@@ -155,7 +173,7 @@ void main() {
         ),
       );
 
-      await openTab(tester, 'Saved');
+      await openSavedEvents(tester);
       expect(savedCard('Campus Game Night'), findsOneWidget);
       expect(savedCard('Pickup Basketball'), findsOneWidget);
 
@@ -192,7 +210,7 @@ void main() {
         ),
       );
 
-      await openTab(tester, 'Saved');
+      await openSavedEvents(tester);
       expect(find.text('Cannot reach the server.'), findsOneWidget);
       expect(find.text('Explore Events'), findsNothing);
 
@@ -231,7 +249,7 @@ void main() {
       expect(isChipSelected(tester, 'All'), isTrue);
       expect(find.byTooltip('Save Study Skills Workshop'), findsOneWidget);
 
-      await openTab(tester, 'Saved');
+      await openSavedEvents(tester);
       expect(find.text('Explore Events'), findsOneWidget);
     });
   });
