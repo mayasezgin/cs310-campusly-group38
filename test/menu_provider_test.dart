@@ -45,6 +45,38 @@ void main() {
     expect(provider.menuFor(DateTime(2026, 12, 11)), isNull);
   });
 
+  test('watchRange reads other days without changing the week', () async {
+    final repository = FakeMenuRepository([
+      menuOn(DateTime(2026, 12, 10)),
+      menuOn(DateTime(2026, 12, 18)),
+      menuOn(DateTime(2026, 12, 25)),
+    ]);
+    final provider = createProvider(repository);
+    await settle();
+
+    final later = await provider
+        .watchRange(DateTime(2026, 12, 17), DateTime(2026, 12, 23))
+        .first;
+
+    expect(later.map((m) => m.id), ['2026-12-18']);
+    expect(repository.lastFrom, DateTime(2026, 12, 17));
+    expect(repository.lastTo, DateTime(2026, 12, 23));
+    // The live week, used by Home, is unchanged.
+    expect(provider.menus.map((m) => m.id), ['2026-12-10']);
+  });
+
+  test('watchRange reports failures on the stream', () async {
+    final repository = FakeMenuRepository()
+      ..error = const DataException('No internet connection.');
+    final provider = createProvider(repository);
+    await settle();
+
+    expect(
+      provider.watchRange(DateTime(2026, 12, 17), DateTime(2026, 12, 23)),
+      emitsError(isA<DataException>()),
+    );
+  });
+
   test('works with the existing sample menus', () async {
     final provider = createProvider(FakeMenuRepository(sampleMenus(now: now)));
     await settle();

@@ -101,3 +101,15 @@ String eventWhenSpokenLabel(DateTime start, DateTime end, DateTime now) {
             '${_months[start.month - 1]}';
   return '$date at ${clockLabel(start)}';
 }
+
+/// "Thu"
+String weekdayShortLabel(DateTime date) => _weekdays[date.weekday - 1];
+
+/// "Thursday, 12 November", with the year when it is not [currentYear]:
+/// "Monday, 4 January 2027".
+String dayHeadingLabel(DateTime date, {required int currentYear}) {
+  final label =
+      '${_weekdaysLong[date.weekday - 1]}, ${date.day} '
+      '${_months[date.month - 1]}';
+  return date.year == currentYear ? label : '$label ${date.year}';
+}

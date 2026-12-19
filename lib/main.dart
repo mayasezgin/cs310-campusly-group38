@@ -180,6 +180,8 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
         isLoading: menuProvider.isLoading,
         loadError: menuProvider.errorMessage,
         onRetry: menuProvider.retry,
+        // Weeks picked on the calendar after the loaded one.
+        loadMenus: menuProvider.watchRange,
       ),
       // Saved Events opens from here, for guests and signed-in users.
       AppTab.profile => ProfileScreen(onExploreEvents: _showEvents),
