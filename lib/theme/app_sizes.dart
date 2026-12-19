@@ -44,6 +44,9 @@ abstract final class AppSizes {
   /// Height of a search bar.
   static const double searchBar = 52;
 
+  /// Side of the rounded icon tile of a Home shortcut.
+  static const double shortcutTile = 56;
+
   /// Height of the bottom navigation bar, above the device's safe area.
   /// Labels are capped at 1.3x text size by Flutter, so they always fit.
   static const double navigationBar = 64;

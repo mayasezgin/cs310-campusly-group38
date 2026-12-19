@@ -1,12 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:campusly/models/club_account.dart';
 import 'package:campusly/models/event.dart';
+import 'package:campusly/models/menu.dart';
+import 'package:campusly/models/user_profile.dart';
 import 'package:campusly/routes/app_tab.dart';
+import 'package:campusly/screens/community_discovery_screen.dart';
+import 'package:campusly/screens/event_details_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/state/saved_events.dart';
-import 'package:campusly/widgets/event_card.dart';
-import 'package:campusly/models/menu.dart';
+import 'package:campusly/theme/app_theme.dart';
+
+import 'fakes/community_fixtures.dart';
+
+/// Monday, 7 January 2030, 09:00.
+final _now = DateTime(2030, 1, 7, 9);
+
+Event _event(String id, String title, DateTime start) => Event(
+  id: id,
+  title: title,
+  description: 'Campus activity',
+  startAt: start,
+  endAt: start.add(const Duration(hours: 1)),
+  location: 'Student Center',
+  category: EventCategory.social,
+  organizerName: 'Student Council',
+);
 
 void main() {
   late SavedEvents savedEvents;
@@ -30,12 +50,18 @@ void main() {
     String? menuLoadError,
     VoidCallback? onRetryMenu,
     ValueChanged<int>? onTabSelected,
+    ValueChanged<CommunitySection>? onCommunitySectionSelected,
+    ValueChanged<String>? onSearchSubmitted,
+    ClubAccount? account,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light(),
         home: Scaffold(
           body: HomeScreen(
             savedEvents: savedEvents,
+            now: _now,
+            account: account,
             events: events,
             isLoadingEvents: isLoading,
             eventsLoadError: error,
@@ -45,164 +71,451 @@ void main() {
             menuLoadError: menuLoadError,
             onRetryMenu: onRetryMenu,
             onTabSelected: onTabSelected,
+            onCommunitySectionSelected: onCommunitySectionSelected,
+            onSearchSubmitted: onSearchSubmitted,
           ),
         ),
       ),
     );
   }
 
-  testWidgets('Home shows events loading state', (tester) async {
-    await showHome(tester, isLoading: true);
+  Future<void> tapText(WidgetTester tester, String text) async {
+    final target = find.text(text);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
 
-    expect(find.text('Loading upcoming events...'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-  });
+  group('header and greeting', () {
+    testWidgets('greets a signed-in student by first name', (tester) async {
+      await showHome(tester, events: const [], account: studentAda);
 
-  testWidgets('Home shows empty events state', (tester) async {
-    await showHome(tester, events: []);
+      expect(find.text('Hello, Ada.'), findsOneWidget);
+    });
 
-    expect(find.text('No upcoming events available yet.'), findsOneWidget);
-  });
+    testWidgets('greets a guest without a name', (tester) async {
+      await showHome(tester, events: const []);
 
-  testWidgets('Home shows events loading error', (tester) async {
-    await showHome(tester, events: [], error: 'Network error');
+      expect(find.text('Hello there.'), findsOneWidget);
+    });
 
-    expect(find.text('Could not load upcoming events.'), findsOneWidget);
-  });
+    test(
+      'greets a club by its full name, and an unnamed account as a guest',
+      () {
+        const club = ClubAccount(
+          uid: 'club-1',
+          email: 'robotics@university.edu',
+          clubName: 'Robotics Club',
+          emailVerified: true,
+        );
+        const unnamed = ClubAccount(
+          uid: 'new',
+          email: 'new@university.edu',
+          clubName: '  ',
+          emailVerified: true,
+          role: UserRole.student,
+        );
 
-  testWidgets('Home events retry button works', (tester) async {
-    int retries = 0;
-
-    await showHome(
-      tester,
-      events: [],
-      error: 'Network error',
-      onRetry: () {
-        retries++;
+        expect(HomeScreen.greetingFor(club), 'Hello, Robotics Club.');
+        expect(HomeScreen.greetingFor(unnamed), 'Hello there.');
+        expect(HomeScreen.greetingFor(null), 'Hello there.');
       },
     );
 
-    final retryButton = find.text('Try Again');
+    testWidgets('shows the current date', (tester) async {
+      await showHome(tester, events: const []);
 
-    await tester.ensureVisible(retryButton);
-    await tester.pumpAndSettle();
+      expect(find.text('MONDAY, 7 JANUARY'), findsOneWidget);
+      expect(
+        HomeScreen.formatDate(DateTime(2026, 12, 19)),
+        'Saturday, 19 December',
+      );
+    });
 
-    await tester.tap(retryButton);
-    await tester.pump();
+    testWidgets('has Profile access instead of notifications and slogans', (
+      tester,
+    ) async {
+      final selectedTabs = <int>[];
+      await showHome(tester, events: const [], onTabSelected: selectedTabs.add);
 
-    expect(retries, 1);
+      expect(find.byTooltip('Notifications'), findsNothing);
+      expect(find.text('YOUR CAMPUS, CONNECTED.'), findsNothing);
+      expect(find.text('Club login'), findsNothing);
+
+      await tester.tap(find.byTooltip('Profile'));
+      expect(selectedTabs, [AppTab.profile.index]);
+    });
+
+    testWidgets('a search is passed on when submitted', (tester) async {
+      final searches = <String>[];
+      await showHome(tester, events: const [], onSearchSubmitted: searches.add);
+
+      await tester.enterText(find.byType(TextField), 'game');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+
+      expect(searches, ['game']);
+    });
   });
 
-  testWidgets('Home displays the earliest two supplied events', (tester) async {
-    Event makeEvent(String id, String title, int day) {
-      final start = DateTime(2030, 1, day, 10);
-
-      return Event(
-        id: id,
-        title: title,
-        description: 'Campus activity',
-        startAt: start,
-        endAt: start.add(const Duration(hours: 1)),
-        location: 'Student Center',
-        category: EventCategory.social,
-        organizerName: 'Student Council',
+  group('campus summary', () {
+    testWidgets('counts the supplied upcoming events', (tester) async {
+      await showHome(
+        tester,
+        events: [
+          _event('a', 'Today', _now.add(const Duration(hours: 2))),
+          _event('b', 'This week', _now.add(const Duration(days: 6))),
+          _event('c', 'Next week', _now.add(const Duration(days: 8))),
+          _event('d', 'Next month', _now.add(const Duration(days: 30))),
+        ],
       );
-    }
 
+      expect(
+        find.text('4 upcoming events', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('2 in the next 7 days'), findsOneWidget);
+    });
+
+    testWidgets('uses the singular for one event', (tester) async {
+      await showHome(
+        tester,
+        events: [_event('a', 'Only Event', _now.add(const Duration(days: 1)))],
+      );
+
+      expect(find.text('1 upcoming event', findRichText: true), findsOneWidget);
+      expect(find.text('1 in the next 7 days'), findsOneWidget);
+    });
+
+    testWidgets('Browse events opens the Events tab', (tester) async {
+      final selectedTabs = <int>[];
+      await showHome(tester, events: const [], onTabSelected: selectedTabs.add);
+
+      await tapText(tester, 'Browse events');
+
+      expect(selectedTabs, [AppTab.events.index]);
+    });
+
+    testWidgets('Home shows events loading state', (tester) async {
+      await showHome(tester, isLoading: true);
+
+      expect(find.text('Loading upcoming events...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Upcoming events'), findsNothing);
+      expect(find.text('Browse events'), findsOneWidget);
+    });
+
+    testWidgets('Home shows empty events state', (tester) async {
+      await showHome(tester, events: []);
+
+      expect(find.text('No upcoming events yet.'), findsOneWidget);
+      expect(find.text('Upcoming events'), findsNothing);
+      expect(find.text('Browse events'), findsOneWidget);
+    });
+
+    testWidgets('Home shows events loading error', (tester) async {
+      await showHome(tester, events: [], error: 'Network error');
+
+      expect(find.text('Could not load upcoming events.'), findsOneWidget);
+      expect(find.text('Upcoming events'), findsNothing);
+    });
+
+    testWidgets('Home events retry button works', (tester) async {
+      int retries = 0;
+
+      await showHome(
+        tester,
+        events: [],
+        error: 'Network error',
+        onRetry: () {
+          retries++;
+        },
+      );
+
+      await tapText(tester, 'Try Again');
+
+      expect(retries, 1);
+    });
+  });
+
+  group('shortcuts', () {
+    const labels = ['Dining', 'Saved', 'Showcase', 'Teams'];
+
+    testWidgets('shows Dining, Saved, Showcase and Teams in one row', (
+      tester,
+    ) async {
+      await showHome(tester, events: const []);
+
+      final tops = {
+        for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+      };
+      expect(tops, hasLength(1));
+      final lefts = [
+        for (final label in labels) tester.getTopLeft(find.text(label)).dx,
+      ];
+      expect(lefts, orderedEquals([...lefts]..sort()));
+
+      // The old tiles and headings are gone.
+      for (final old in ['Explore campus', 'Clubs', 'Community', 'Events']) {
+        expect(find.text(old), findsNothing, reason: old);
+      }
+    });
+
+    testWidgets('each shortcut is at least 48 dp tall and wide', (
+      tester,
+    ) async {
+      await showHome(tester, events: const []);
+
+      for (final label in labels) {
+        final target = tester.getSize(
+          find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+        );
+        expect(target.width, greaterThanOrEqualTo(48), reason: label);
+        expect(target.height, greaterThanOrEqualTo(48), reason: label);
+      }
+    });
+
+    testWidgets('Dining selects the Dining tab and Showcase and Teams open '
+        'their Community sections', (tester) async {
+      final selectedTabs = <int>[];
+      final sections = <CommunitySection>[];
+      await showHome(
+        tester,
+        events: const [],
+        onTabSelected: selectedTabs.add,
+        onCommunitySectionSelected: sections.add,
+      );
+
+      await tapText(tester, 'Dining');
+      await tapText(tester, 'Showcase');
+      await tapText(tester, 'Teams');
+
+      expect(selectedTabs, [AppTab.dining.index]);
+      expect(sections, [
+        CommunitySection.showcase,
+        CommunitySection.collaborate,
+      ]);
+    });
+  });
+
+  group('upcoming events', () {
     final events = [
-      makeEvent('3', 'Third Event', 15),
-      makeEvent('1', 'First Event', 10),
-      makeEvent('2', 'Second Event', 12),
+      _event('4', 'Fourth Event', DateTime(2030, 1, 20, 18)),
+      _event('1', 'First Event', DateTime(2030, 1, 10, 10, 30)),
+      _event('3', 'Third Event', DateTime(2030, 1, 15, 9)),
+      _event('2', 'Second Event', DateTime(2030, 1, 12, 14)),
     ];
 
-    await showHome(tester, events: events);
-
-    final cards = tester
-        .widgetList<EventCard>(find.byType(EventCard))
-        .map((card) => card.event.title)
-        .toList();
-
-    expect(cards, ['First Event', 'Second Event']);
-    expect(find.text('Third Event'), findsNothing);
-  });
-
-  testWidgets('Home displays supplied lunch and dinner meals', (tester) async {
-    final menu = Menu(
-      date: DateTime.now(),
-      lunch: const [
-        MenuItem(name: 'Lentil Soup', category: 'Soup'),
-        MenuItem(name: 'Grilled Chicken', category: 'Main'),
-      ],
-      dinner: const [
-        MenuItem(name: 'Vegetable Pasta', category: 'Main'),
-        MenuItem(name: 'Green Salad', category: 'Salad'),
-      ],
-    );
-
-    await showHome(tester, events: const [], todayMenu: menu);
-
-    expect(find.text('Lentil Soup • Grilled Chicken'), findsOneWidget);
-
-    expect(find.text('Vegetable Pasta • Green Salad'), findsOneWidget);
-  });
-
-  testWidgets('Home handles an unpublished cafeteria menu', (tester) async {
-    await showHome(tester, events: const [], todayMenu: null);
-
-    expect(
-      find.text('No cafeteria menu published for today yet.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('Full menu selects the Dining tab', (tester) async {
-    int? selectedTab;
-
-    await showHome(
+    testWidgets('Home lists the earliest three supplied events', (
       tester,
-      events: const [],
-      onTabSelected: (index) {
-        selectedTab = index;
-      },
+    ) async {
+      await showHome(tester, events: events);
+
+      final titles = ['First Event', 'Second Event', 'Third Event'];
+      final tops = [
+        for (final title in titles) tester.getTopLeft(find.text(title)).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+      expect(find.text('Fourth Event'), findsNothing);
+    });
+
+    testWidgets('a row shows the date, time and place', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await showHome(tester, events: events);
+
+      // The badge shows "JAN 10"; screen readers hear the full date as part
+      // of the row.
+      expect(find.text('JAN'), findsNWidgets(3));
+      expect(find.text('10'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Thursday, 10 January.*First Event', dotAll: true),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('10:30 · Student Center'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('the bookmark saves and unsaves the event', (tester) async {
+      await showHome(tester, events: events);
+
+      await tester.tap(find.byTooltip('Save First Event'));
+      await tester.pump();
+      expect(savedEvents.isSaved('1'), isTrue);
+      expect(find.byTooltip('Unsave First Event'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Unsave First Event'));
+      await tester.pump();
+      expect(savedEvents.isSaved('1'), isFalse);
+    });
+
+    testWidgets('a row opens the event details', (tester) async {
+      await showHome(tester, events: events);
+
+      await tapText(tester, 'Second Event');
+
+      expect(find.byType(EventDetailsScreen), findsOneWidget);
+    });
+
+    testWidgets('See all opens the Events tab', (tester) async {
+      final selectedTabs = <int>[];
+      await showHome(tester, events: events, onTabSelected: selectedTabs.add);
+
+      await tapText(tester, 'See all');
+
+      expect(selectedTabs, [AppTab.events.index]);
+    });
+  });
+
+  group("today's dining", () {
+    testWidgets('Home displays supplied lunch and dinner meals', (
+      tester,
+    ) async {
+      final menu = Menu(
+        date: _now,
+        lunch: const [
+          MenuItem(name: 'Lentil Soup', category: 'Soup'),
+          MenuItem(name: 'Grilled Chicken', category: 'Main'),
+        ],
+        dinner: const [
+          MenuItem(name: 'Vegetable Pasta', category: 'Main'),
+          MenuItem(name: 'Green Salad', category: 'Salad'),
+        ],
+      );
+
+      await showHome(tester, events: const [], todayMenu: menu);
+
+      expect(find.text('Lentil Soup • Grilled Chicken'), findsOneWidget);
+      expect(find.text('Vegetable Pasta • Green Salad'), findsOneWidget);
+    });
+
+    testWidgets('says when a meal has no dishes, without making any up', (
+      tester,
+    ) async {
+      final menu = Menu(
+        date: _now,
+        lunch: const [MenuItem(name: 'Lentil Soup', category: 'Soup')],
+        dinner: const [],
+      );
+
+      await showHome(tester, events: const [], todayMenu: menu);
+
+      expect(find.text('Lentil Soup'), findsOneWidget);
+      expect(find.text('No dinner items listed.'), findsOneWidget);
+      // No opening hours are shown, since the menu data has none.
+      expect(find.textContaining(RegExp(r'\d{1,2}[:.]\d{2}')), findsNothing);
+    });
+
+    testWidgets('Home handles an unpublished cafeteria menu', (tester) async {
+      await showHome(tester, events: const [], todayMenu: null);
+
+      expect(
+        find.text('No cafeteria menu published for today yet.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the menu loading state', (tester) async {
+      await showHome(tester, events: const [], isLoadingMenu: true);
+
+      expect(find.text("Loading today's menu..."), findsOneWidget);
+    });
+
+    testWidgets('shows a menu error with a working retry', (tester) async {
+      var retries = 0;
+      await showHome(
+        tester,
+        events: const [],
+        menuLoadError: 'Network error',
+        onRetryMenu: () => retries++,
+      );
+
+      expect(find.text("Could not load today's menu."), findsOneWidget);
+      await tapText(tester, 'Try Again');
+      expect(retries, 1);
+    });
+
+    testWidgets('Full menu selects the Dining tab', (tester) async {
+      int? selectedTab;
+
+      await showHome(
+        tester,
+        events: const [],
+        onTabSelected: (index) {
+          selectedTab = index;
+        },
+      );
+
+      await tapText(tester, 'Full menu');
+
+      expect(selectedTab, AppTab.dining.index);
+    });
+  });
+
+  group('layout', () {
+    final events = [
+      for (var day = 1; day <= 3; day++)
+        _event(
+          '$day',
+          'A long campus event title number $day',
+          _now.add(Duration(days: day)),
+        ),
+    ];
+    final menu = Menu(
+      date: _now,
+      lunch: const [MenuItem(name: 'Lentil Soup', category: 'Soup')],
+      dinner: const [MenuItem(name: 'Vegetable Pasta', category: 'Main')],
     );
 
-    final menuButton = find.text('Full menu');
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('fits a small phone at ${scale}x text', (tester) async {
+        tester.view.physicalSize = const Size(375, 667) * 3;
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.ensureVisible(menuButton);
-    await tester.pumpAndSettle();
+        await showHome(
+          tester,
+          events: events,
+          todayMenu: menu,
+          account: studentAda,
+        );
 
-    await tester.tap(menuButton);
-    await tester.pump();
-
-    expect(selectedTab, AppTab.dining.index);
-  });
-
-  testWidgets('Home has no Club login shortcut', (tester) async {
-    await showHome(tester, events: const []);
-
-    expect(find.text('Club login'), findsNothing);
-    expect(find.text('Clubs'), findsNothing);
-  });
-
-  testWidgets('Home shortcuts select the matching tabs', (tester) async {
-    final selectedTabs = <int>[];
-    await showHome(tester, events: const [], onTabSelected: selectedTabs.add);
-
-    for (final label in ['Dining', 'Events', 'Community']) {
-      final shortcut = find.descendant(
-        of: find.byType(InkWell),
-        matching: find.text(label),
-      );
-      await tester.ensureVisible(shortcut);
-      await tester.pumpAndSettle();
-      await tester.tap(shortcut);
-      await tester.pump();
+        expect(tester.takeException(), isNull);
+      });
     }
 
-    expect(selectedTabs, [
-      AppTab.dining.index,
-      AppTab.events.index,
-      AppTab.community.index,
-    ]);
+    testWidgets('shows events and dining side by side on a wide screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await showHome(tester, events: events, todayMenu: menu);
+
+      // The section header rows; a title may wrap inside its row.
+      Offset header(String title) => tester.getTopLeft(
+        find.ancestor(of: find.text(title), matching: find.byType(Row)).first,
+      );
+      final eventsHeader = header('Upcoming events');
+      final diningHeader = header("Today's dining");
+      expect(diningHeader.dy, eventsHeader.dy);
+      expect(diningHeader.dx, greaterThan(eventsHeader.dx));
+    });
+
+    testWidgets('stacks events above dining on a phone', (tester) async {
+      tester.view.physicalSize = const Size(390, 844) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      await showHome(tester, events: events, todayMenu: menu);
+
+      final eventsTitle = tester.getTopLeft(find.text('Upcoming events'));
+      final diningTitle = tester.getTopLeft(find.text("Today's dining"));
+      expect(diningTitle.dy, greaterThan(eventsTitle.dy));
+    });
   });
 }

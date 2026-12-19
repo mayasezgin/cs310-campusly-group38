@@ -3,11 +3,13 @@ import 'package:campusly/data/sample_menus.dart';
 import 'package:campusly/main.dart';
 import 'package:campusly/models/club_account.dart';
 import 'package:campusly/routes/app_tab.dart';
-import 'package:campusly/screens/community_discovery_screen.dart';
+import 'package:campusly/screens/collaboration_screen.dart';
 import 'package:campusly/screens/events_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
+import 'package:campusly/screens/menu_screen.dart';
 import 'package:campusly/screens/profile/profile_screen.dart';
 import 'package:campusly/screens/saved_events_page.dart';
+import 'package:campusly/screens/showcase_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
 import 'package:campusly/state/community_providers.dart';
 import 'package:campusly/state/event_provider.dart';
@@ -203,19 +205,94 @@ void main() {
     expect(_selectedTab(tester), AppTab.home.index);
   });
 
-  testWidgets('Home shortcuts open the Dining and Community tabs', (
+  testWidgets('Showcase and Teams open their Community sections', (
     tester,
   ) async {
     await tester.pumpWidget(_app());
-    Finder shortcut(String label) =>
-        find.descendant(of: find.byType(InkWell), matching: find.text(label));
 
-    await tester.ensureVisible(shortcut('Community'));
-    await tester.pumpAndSettle();
-    await tester.tap(shortcut('Community'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CommunityDiscoveryScreen), findsOneWidget);
+    Future<void> tapShortcut(String label) async {
+      await _openTab(tester, 'Home');
+      final shortcut = find.descendant(
+        of: find.byType(InkWell),
+        matching: find.text(label),
+      );
+      await tester.ensureVisible(shortcut);
+      await tester.pumpAndSettle();
+      await tester.tap(shortcut);
+      await tester.pumpAndSettle();
+    }
+
+    await tapShortcut('Teams');
     expect(_selectedTab(tester), AppTab.community.index);
+    expect(find.byType(CollaborationScreen), findsOneWidget);
+    expect(find.byType(ShowcaseScreen), findsNothing);
+
+    await tapShortcut('Showcase');
+    expect(_selectedTab(tester), AppTab.community.index);
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+
+    // After switching section by hand, the shortcut still wins.
+    await tester.tap(find.text('Collaborate'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CollaborationScreen), findsOneWidget);
+    await tapShortcut('Showcase');
+    expect(find.byType(ShowcaseScreen), findsOneWidget);
+
+    await tapShortcut('Dining');
+    expect(_selectedTab(tester), AppTab.dining.index);
+    expect(find.byType(MenuScreen), findsOneWidget);
+  });
+
+  group('Home with the app data', () {
+    testWidgets('greets the signed-in student by first name', (tester) async {
+      await tester.pumpWidget(_app(signedIn: studentAda));
+
+      expect(find.text('Hello, Ada.'), findsOneWidget);
+    });
+
+    testWidgets('greets a guest', (tester) async {
+      await tester.pumpWidget(_app());
+
+      expect(find.text('Hello there.'), findsOneWidget);
+      expect(find.textContaining('Ada'), findsNothing);
+    });
+
+    testWidgets('the Profile button opens the Profile tab', (tester) async {
+      await tester.pumpWidget(_app());
+
+      // The Profile tab has the same tooltip, so look inside Home.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(HomeScreen),
+          matching: find.byTooltip('Profile'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_selectedTab(tester), AppTab.profile.index);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+    });
+
+    testWidgets('counts the upcoming events the app has loaded', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final upcoming = tester
+          .element(find.byType(HomeScreen))
+          .read<EventProvider>()
+          .upcomingEvents;
+      expect(upcoming, isNotEmpty);
+      expect(
+        find.text(
+          '${upcoming.length} upcoming '
+          '${upcoming.length == 1 ? 'event' : 'events'}',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('tabs keep their state while other screens are open', (

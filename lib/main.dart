@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'models/club_account.dart';
 
 import 'repositories/firestore_collaboration_repository.dart';
 import 'repositories/firestore_event_repository.dart';
@@ -101,6 +102,8 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   int _selectedIndex = AppTab.home.index;
   String _homeSearchQuery = '';
   int _searchRequestId = 0;
+  CommunitySection _communitySection = CommunitySection.showcase;
+  int _communityRequestId = 0;
 
   void _searchFromHome(String query) {
     // The Events screen shows all categories for a search from Home.
@@ -120,6 +123,15 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
 
   void _showEvents() => _selectTab(AppTab.events.index);
 
+  /// Opens the Community tab on [section], for the Home shortcuts.
+  void _openCommunity(CommunitySection section) {
+    setState(() {
+      _communitySection = section;
+      _communityRequestId++;
+      _selectedIndex = AppTab.community.index;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // The screens use SavedEvents and UserPreferences themselves, so they are
@@ -128,10 +140,16 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
     final userPreferences = context.read<UserPreferences>();
     final events = context.watch<EventProvider>();
     final menuProvider = context.watch<MenuProvider>();
+    // Home greets the signed-in user by name.
+    final account = context.select<ClubAuthProvider, ClubAccount?>(
+      (auth) => auth.isSignedIn ? auth.account : null,
+    );
 
     Widget screenFor(AppTab tab) => switch (tab) {
       AppTab.home => HomeScreen(
         onTabSelected: _selectTab,
+        onCommunitySectionSelected: _openCommunity,
+        account: account,
         savedEvents: savedEvents,
         onSearchSubmitted: _searchFromHome,
         events: events.upcomingEvents,
@@ -153,7 +171,10 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
         loadError: events.errorMessage,
         onRetry: events.retry,
       ),
-      AppTab.community => const CommunityDiscoveryScreen(),
+      AppTab.community => CommunityDiscoveryScreen(
+        section: _communitySection,
+        sectionRequestId: _communityRequestId,
+      ),
       AppTab.dining => MenuScreen(
         menus: menuProvider.menus,
         isLoading: menuProvider.isLoading,

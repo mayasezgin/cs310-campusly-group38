@@ -4,8 +4,21 @@ import '../theme/app_colors.dart';
 import 'collaboration_screen.dart';
 import 'showcase_screen.dart';
 
+/// The two sections of the Community tab.
+enum CommunitySection { showcase, collaborate }
+
 class CommunityDiscoveryScreen extends StatefulWidget {
-  const CommunityDiscoveryScreen({super.key});
+  const CommunityDiscoveryScreen({
+    super.key,
+    this.section = CommunitySection.showcase,
+    this.sectionRequestId = 0,
+  });
+
+  /// The section to show. It is shown when the screen first opens and again
+  /// whenever [sectionRequestId] changes, for example when a Home shortcut
+  /// asks for it; in between, the student can switch sections freely.
+  final CommunitySection section;
+  final int sectionRequestId;
 
   @override
   State<CommunityDiscoveryScreen> createState() =>
@@ -13,10 +26,18 @@ class CommunityDiscoveryScreen extends StatefulWidget {
 }
 
 class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
-  String selectedSection = 'showcase';
+  late CommunitySection selectedSection = widget.section;
 
   static const green = Color(0xFF153F34);
   static const cream = AppColors.background;
+
+  @override
+  void didUpdateWidget(covariant CommunityDiscoveryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sectionRequestId != oldWidget.sectionRequestId) {
+      selectedSection = widget.section;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,15 +52,15 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: SizedBox(
                   width: double.infinity,
-                  child: SegmentedButton<String>(
+                  child: SegmentedButton<CommunitySection>(
                     segments: const [
-                      ButtonSegment<String>(
-                        value: 'showcase',
+                      ButtonSegment(
+                        value: CommunitySection.showcase,
                         label: Text('Showcase'),
                         icon: Icon(Icons.lightbulb_outline),
                       ),
-                      ButtonSegment<String>(
-                        value: 'collaborate',
+                      ButtonSegment(
+                        value: CommunitySection.collaborate,
                         label: Text('Collaborate'),
                         icon: Icon(Icons.groups_outlined),
                       ),
@@ -73,7 +94,7 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
             ),
           ),
           Expanded(
-            child: selectedSection == 'showcase'
+            child: selectedSection == CommunitySection.showcase
                 ? const ShowcaseScreen()
                 : const CollaborationScreen(),
           ),
