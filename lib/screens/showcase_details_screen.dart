@@ -1,300 +1,281 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/showcase.dart';
+import '../repositories/data_exception.dart';
 import '../state/showcase_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_text_styles.dart';
+import '../widgets/campusly_card.dart';
+import '../widgets/community_list.dart';
+import '../widgets/community_tags.dart';
+import 'community/community_widgets.dart';
+import 'community/showcase_form_screen.dart';
 
+/// One showcase project: its image, title, creator, description, skills and
+/// link. Its creator can edit or delete it from here.
 class ShowcaseDetailsScreen extends StatelessWidget {
   const ShowcaseDetailsScreen({super.key, required this.showcaseId});
 
   final String showcaseId;
 
-  static const green = Color(0xFF153F34);
-  static const cream = AppColors.background;
-  static const muted = Color(0xFF638073);
-  static const purple = Color(0xFF6740A1);
-  static const lightPurple = Color(0xFFEAE3FB);
+  /// The page content is at most this wide on large screens.
+  static const _maxContentWidth = 720.0;
+
+  /// The image is 16:9, but never taller than this.
+  static const _maxImageHeight = 320.0;
 
   Future<void> _copyLink(BuildContext context, String url) async {
     await Clipboard.setData(ClipboardData(text: url));
-
     if (!context.mounted) return;
+    showCommunitySnackBar(context, 'Project link copied to clipboard');
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Project link copied to clipboard')),
+  /// Deletes the project after asking, like My Community does.
+  Future<void> _delete(BuildContext context, Showcase project) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete project?',
+      message:
+          '"${project.title}" will be removed from the showcase. '
+          'This cannot be undone.',
+      confirmLabel: 'Delete',
     );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await context.read<ShowcaseProvider>().deleteShowcase(project);
+    } on DataException catch (e) {
+      if (context.mounted) showCommunitySnackBar(context, e.message);
+      return;
+    }
+    if (!context.mounted) return;
+    showCommunitySnackBar(context, 'Project deleted.');
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ShowcaseProvider>();
     final project = provider.showcaseById(showcaseId);
+    final canEdit = project != null && provider.canEdit(project);
 
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Project Details'),
-        backgroundColor: cream,
-        foregroundColor: green,
-        elevation: 0,
+        backgroundColor: AppColors.background,
+        scrolledUnderElevation: 0,
+        actions: [
+          if (canEdit) ...[
+            IconButton(
+              tooltip: 'Edit project',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () =>
+                  ShowcaseFormScreen.open(context, showcase: project),
+            ),
+            IconButton(
+              tooltip: 'Delete project',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(context, project),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+        ],
       ),
       body: provider.isLoading && project == null
           ? const Center(child: CircularProgressIndicator())
           : project == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.folder_off_outlined,
-                      size: 48,
-                      color: green,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Project unavailable',
-                      style: TextStyle(
-                        color: green,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 21,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      provider.errorMessage ??
-                          'This project may have been removed.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: muted),
-                    ),
-                    const SizedBox(height: 18),
-                    OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Back to Showcase'),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          ? _Unavailable(message: provider.errorMessage)
           : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page,
+                0,
+                AppSpacing.page,
+                AppSpacing.xxl,
+              ),
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1000),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // CATEGORY-NEUTRAL HERO
-                        Container(
-                          constraints: const BoxConstraints(minHeight: 200),
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: lightPurple,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Stack(
-                            children: [
-                              const Positioned(
-                                right: -12,
-                                top: -15,
-                                child: Icon(
-                                  Icons.lightbulb_outline,
-                                  size: 150,
-                                  color: Color(0x226740A1),
-                                ),
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'STUDENT SHOWCASE',
-                                    style: TextStyle(
-                                      color: purple,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 38),
-                                  Text(
-                                    project.title,
-                                    style: const TextStyle(
-                                      color: green,
-                                      fontSize: 27,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.person_outline,
-                                        color: purple,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Created by ${project.authorName}',
-                                          style: const TextStyle(
-                                            color: purple,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // OPTIONAL PROJECT IMAGE
-                        if (project.imageUrl != null &&
-                            project.imageUrl!.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: Image.network(
-                              project.imageUrl!,
-                              height: 230,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  height: 160,
-                                  color: lightPurple,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 40,
-                                    color: purple,
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 28),
-
-                        // PROJECT DESCRIPTION
-                        Container(
-                          padding: const EdgeInsets.all(22),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'About this project',
-                                style: TextStyle(
-                                  color: green,
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              SelectableText(
-                                project.description,
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 14,
-                                  height: 1.7,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // PROJECT TAGS
-                        if (project.tags.isNotEmpty) ...[
-                          const SizedBox(height: 24),
-                          const Text(
-                            'Skills & technologies',
-                            style: TextStyle(
-                              color: green,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 9,
-                            runSpacing: 9,
-                            children: [
-                              for (final tag in project.tags)
-                                Chip(
-                                  label: Text(tag),
-                                  backgroundColor: const Color(0xFFDCEEE0),
-                                  side: BorderSide.none,
-                                  labelStyle: const TextStyle(
-                                    color: green,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-
-                        // OPTIONAL PROJECT LINK
-                        if (project.projectUrl != null &&
-                            project.projectUrl!.isNotEmpty) ...[
-                          const SizedBox(height: 26),
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Project link',
-                                  style: TextStyle(
-                                    color: green,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                SelectableText(
-                                  project.projectUrl!,
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                FilledButton.icon(
-                                  onPressed: () =>
-                                      _copyLink(context, project.projectUrl!),
-                                  icon: const Icon(Icons.copy_outlined),
-                                  label: const Text('Copy project link'),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: green,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                    constraints: const BoxConstraints(
+                      maxWidth: _maxContentWidth,
+                    ),
+                    child: _ProjectContent(
+                      project: project,
+                      onCopyLink: (url) => _copyLink(context, url),
                     ),
                   ),
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _ProjectContent extends StatelessWidget {
+  const _ProjectContent({required this.project, required this.onCopyLink});
+
+  final Showcase project;
+  final ValueChanged<String> onCopyLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final link = project.projectUrl;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (project.imageUrl != null) ...[
+          LayoutBuilder(
+            builder: (context, constraints) => SizedBox(
+              height: math.min(
+                constraints.maxWidth * 9 / 16,
+                ShowcaseDetailsScreen._maxImageHeight,
+              ),
+              child: ProjectImage(
+                project: project,
+                borderRadius: BorderRadius.circular(AppRadius.hero),
+                semanticLabel: 'Image of ${project.title}',
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        Semantics(
+          header: true,
+          child: Text(project.title, style: AppTextStyles.screenTitle(context)),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            const Icon(
+              Icons.person_outline,
+              size: AppIconSize.sm,
+              color: AppColors.muted,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                'By ${project.authorName}',
+                style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const _SectionTitle('About'),
+        const SizedBox(height: AppSpacing.sm),
+        SelectableText(
+          project.description,
+          style: textTheme.bodyMedium?.copyWith(
+            color: AppColors.ink,
+            height: 1.55,
+          ),
+        ),
+        if (project.tags.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const _SectionTitle('Skills'),
+          const SizedBox(height: AppSpacing.sm),
+          SkillChips(labels: project.tags),
+        ],
+        if (link != null) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const _SectionTitle('Project link'),
+          const SizedBox(height: AppSpacing.sm),
+          CampuslyCard(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.link,
+                        size: AppIconSize.md,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: SelectableText(
+                        link,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () => onCopyLink(link),
+                    icon: const Icon(Icons.copy_outlined, size: AppIconSize.md),
+                    label: const Text('Copy project link'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(title, style: AppTextStyles.sectionTitle(context)),
+    );
+  }
+}
+
+/// Shown when the project was removed or could not be loaded.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CommunityListMessage(
+              icon: Icons.folder_off_outlined,
+              title: 'Project unavailable',
+              description: message ?? 'This project may have been removed.',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Back to Showcase'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

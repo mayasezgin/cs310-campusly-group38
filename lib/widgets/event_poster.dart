@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/event.dart';
 import '../theme/app_colors.dart';
 import '../utils/event_category_labels.dart';
+import 'campusly_network_image.dart';
 
 /// The icon drawn on an event category's artwork.
 IconData eventCategoryIcon(EventCategory category) => switch (category) {
@@ -18,10 +19,10 @@ IconData eventCategoryIcon(EventCategory category) => switch (category) {
 /// category.
 ///
 /// The category artwork shows when the event has no image, while the image
-/// loads, and when it cannot be loaded, so a missing or broken link never
-/// leaves a gap or an error on screen. The poster fills the space it is
-/// given, so the caller sets its size, for example with a [SizedBox] or an
-/// [AspectRatio], and clips its corners with [borderRadius].
+/// loads, and when it cannot be loaded (see [CampuslyNetworkImage]). The
+/// poster fills the space it is given, so the caller sets its size, for
+/// example with a [SizedBox] or an [AspectRatio], and clips its corners with
+/// [borderRadius].
 ///
 /// Small posters (shorter than [thumbnailSide]) draw the category icon in
 /// the middle; larger ones add the category name, like the event cards did.
@@ -48,74 +49,16 @@ class EventPoster extends StatelessWidget {
   /// Posters with a shorter side below this are drawn as thumbnails.
   static const thumbnailSide = 96.0;
 
-  /// Largest decoded image side, to keep memory use low for big images.
-  static const _maxDecodedSide = 2048;
-
   @override
   Widget build(BuildContext context) {
-    final artwork = EventCategoryArtwork(
-      category: event.category,
-      showLabel: showCategoryLabel,
-    );
-    final url = event.imageUrl;
-
-    Widget poster = artwork;
-    if (url != null) {
-      poster = LayoutBuilder(
-        builder: (context, constraints) {
-          final image = Image(
-            image: _decodeAtDisplaySize(
-              NetworkImage(url),
-              constraints.biggest,
-              MediaQuery.devicePixelRatioOf(context),
-            ),
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            semanticLabel: semanticLabel,
-            excludeFromSemantics: semanticLabel == null,
-            // The artwork stays underneath until the first frame arrives,
-            // then the image fades in over it.
-            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              if (wasSynchronouslyLoaded) return child;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  artwork,
-                  AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 200),
-                    child: child,
-                  ),
-                ],
-              );
-            },
-            errorBuilder: (context, error, stackTrace) => artwork,
-          );
-          return image;
-        },
-      );
-    }
-
-    return ClipRRect(borderRadius: borderRadius, child: poster);
-  }
-
-  /// Decodes [image] at about twice the displayed size (the image is
-  /// cropped to cover the box, so one side may need more pixels than the
-  /// box), and never above [_maxDecodedSide].
-  static ImageProvider _decodeAtDisplaySize(
-    ImageProvider image,
-    Size box,
-    double pixelRatio,
-  ) {
-    final longest = math.max(box.width, box.height);
-    if (!longest.isFinite || longest <= 0) return image;
-    final side = math.min(_maxDecodedSide, (longest * pixelRatio * 2).ceil());
-    return ResizeImage(
-      image,
-      width: side,
-      height: side,
-      policy: ResizeImagePolicy.fit,
+    return CampuslyNetworkImage(
+      url: event.imageUrl,
+      fallback: EventCategoryArtwork(
+        category: event.category,
+        showLabel: showCategoryLabel,
+      ),
+      borderRadius: borderRadius,
+      semanticLabel: semanticLabel,
     );
   }
 }
