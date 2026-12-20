@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -5,26 +7,40 @@ import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import 'campusly_card.dart';
 
-/// Cards in one column on phones and two side by side from
-/// [twoColumnWidth], as a sliver whose rows are built as they scroll into
-/// view, so a long list stays fast.
+/// How many cards fit side by side in [width] logical pixels.
+typedef CardColumnCount = int Function(BuildContext context, double width);
+
+/// Cards in rows of [columnCount] columns, as a sliver whose rows are built
+/// as they scroll into view, so a long list stays fast.
+///
+/// By default there is one column on phones and two side by side from
+/// [twoColumnWidth]. Cards side by side are as tall as the tallest one.
 class CommunityCardSliver extends StatelessWidget {
   const CommunityCardSliver({
     super.key,
     required this.itemCount,
     required this.itemBuilder,
+    this.columnCount = oneOrTwoColumns,
   });
 
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
+  final CardColumnCount columnCount;
 
   static const twoColumnWidth = 700.0;
+
+  /// One column, or two from [twoColumnWidth].
+  static int oneOrTwoColumns(BuildContext context, double width) =>
+      width >= twoColumnWidth ? 2 : 1;
 
   @override
   Widget build(BuildContext context) {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.crossAxisExtent >= twoColumnWidth ? 2 : 1;
+        final columns = math.max(
+          1,
+          columnCount(context, constraints.crossAxisExtent),
+        );
         final rows = (itemCount / columns).ceil();
         return SliverList.separated(
           itemCount: rows,
@@ -33,7 +49,6 @@ class CommunityCardSliver extends StatelessWidget {
           itemBuilder: (context, row) {
             if (columns == 1) return itemBuilder(context, row);
             final first = row * columns;
-            // Cards side by side are as tall as the taller one.
             return IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

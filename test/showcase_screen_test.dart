@@ -6,6 +6,7 @@ import 'package:campusly/screens/showcase_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
 import 'package:campusly/state/community_providers.dart';
 import 'package:campusly/theme/app_theme.dart';
+import 'package:campusly/widgets/campusly_card.dart';
 import 'package:campusly/widgets/community_tags.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -209,14 +210,15 @@ void main() {
       final preview = tester.widget<Text>(find.text(description));
       expect(preview.maxLines, 2);
       expect(preview.overflow, TextOverflow.ellipsis);
-      // Three skills, then a count of the rest.
+      // Two skills, then a count of the rest.
       Finder onCard(String text) => find.descendant(
         of: find.byType(SkillChips),
         matching: find.text(text),
       );
-      expect(onCard('Maps'), findsOneWidget);
-      expect(onCard('Charts'), findsNothing);
-      expect(onCard('+2'), findsOneWidget);
+      expect(onCard('Flutter'), findsOneWidget);
+      expect(onCard('Firebase'), findsOneWidget);
+      expect(onCard('Maps'), findsNothing);
+      expect(onCard('+3'), findsOneWidget);
       expect(find.text('STUDENT PROJECT'), findsNothing);
     });
 
@@ -228,25 +230,40 @@ void main() {
 
       final image = tester.widget<Image>(projectImages());
       expect(imageUrl(image), solarImage);
-      // The title is next to it, so the image isn't read out.
+      // The title is under it, so the image isn't read out.
       expect(image.excludeFromSemantics, isTrue);
-      final size = tester.getSize(find.byType(ProjectImage));
-      expect(size.width, size.height);
-      expect(size.width, lessThanOrEqualTo(80));
+
+      // The image spans the top of the card at 16:10, above the title.
+      final imageRect = tester.getRect(find.byType(ProjectImage));
+      final card = tester.getRect(find.byType(CampuslyCard));
+      expect(imageRect.width / imageRect.height, closeTo(1.6, 0.01));
+      expect(imageRect.left, card.left);
+      expect(imageRect.right, card.right);
+      expect(imageRect.top, card.top);
+      expect(
+        tester.getRect(find.text('Campus Solar Tracker')).top,
+        greaterThan(imageRect.bottom),
+      );
     });
 
-    testWidgets('Projects without an image show a small light bulb tile', (
-      tester,
-    ) async {
-      await tester.pumpWidget(showcaseTestApp([firstProject]));
+    testWidgets('Projects without an image show a light bulb tile of the '
+        'same size', (tester) async {
+      await tester.pumpWidget(
+        showcaseTestApp([
+          firstProject.copyWith(imageUrl: solarImage),
+          secondProject,
+        ]),
+      );
       await tester.pumpAndSettle();
 
-      expect(projectImages(), findsNothing);
-      expect(find.byType(ProjectImageFallback), findsOneWidget);
-      expect(
-        tester.getSize(find.byType(ProjectImageFallback)).height,
-        lessThanOrEqualTo(80),
-      );
+      expect(projectImages(), findsOneWidget);
+      // The second card's tile, and the first card's under its loading
+      // image, are as large as the image.
+      final withImage = tester.getSize(find.byType(ProjectImage).first);
+      final tiles = find.byType(ProjectImageFallback);
+      expect(tiles, findsNWidgets(2));
+      expect(tester.getSize(tiles.at(0)), withImage);
+      expect(tester.getSize(tiles.at(1)), withImage);
     });
 
     testWidgets('A broken image falls back to the light bulb tile', (
@@ -312,28 +329,143 @@ void main() {
       expect(visible, greaterThanOrEqualTo(3));
     });
 
-    testWidgets('Tablets show two cards per row', (tester) async {
-      useScreen(tester, const Size(1024, 768));
+    /// The left edges of the titles of [count] projects, after laying the
+    /// list out on [size] with [textScale].
+    Future<List<Offset>> titlePositions(
+      WidgetTester tester,
+      Size size, {
+      int count = 5,
+      double textScale = 1,
+    }) async {
+      useScreen(tester, size);
       await tester.pumpWidget(
         showcaseTestApp([
-          showcase('a').copyWith(title: 'First', imageUrl: solarImage),
-          showcase('b', daysAgo: 1).copyWith(
-            title: 'Second',
-            description: 'A much longer description. ' * 6,
+          for (var i = 0; i < count; i++)
+            showcase('p$i', daysAgo: i).copyWith(title: 'P$i'),
+        ], textScale: textScale),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      return [
+        for (var i = 0; i < count; i++) tester.getTopLeft(find.text('P$i')),
+      ];
+    }
+
+    /// How many titles share the first title's row.
+    int firstRow(List<Offset> titles) =>
+        titles.where((t) => t.dy == titles.first.dy).length;
+
+    testWidgets('Phones show two cards per row', (tester) async {
+      final titles = await titlePositions(tester, const Size(390, 844));
+      expect(firstRow(titles), 2);
+      expect(titles[2].dx, titles[0].dx);
+      expect(titles[2].dy, greaterThan(titles[0].dy));
+    });
+
+    testWidgets('Tablets show three cards per row', (tester) async {
+      final titles = await titlePositions(tester, const Size(768, 1024));
+      expect(firstRow(titles), 3);
+    });
+
+    testWidgets('Large screens show four cards per row', (tester) async {
+      final titles = await titlePositions(tester, const Size(1280, 800));
+      expect(firstRow(titles), 4);
+    });
+
+    testWidgets('Narrow phones and large text use one column', (tester) async {
+      // Cards further down are only built when scrolled to.
+      final narrow = await titlePositions(
+        tester,
+        const Size(320, 568),
+        count: 2,
+      );
+      expect(firstRow(narrow), 1);
+      expect(narrow[1].dx, narrow[0].dx);
+
+      final largeText = await titlePositions(
+        tester,
+        const Size(390, 844),
+        count: 2,
+        textScale: 1.5,
+      );
+      expect(firstRow(largeText), 1);
+    });
+
+    test('The column count follows the width and the text size', () {
+      const normal = TextScaler.noScaling;
+      expect(ShowcaseScreen.columnsFor(280, normal), 1);
+      expect(ShowcaseScreen.columnsFor(350, normal), 2);
+      expect(ShowcaseScreen.columnsFor(560, normal), 2);
+      expect(ShowcaseScreen.columnsFor(728, normal), 3);
+      expect(ShowcaseScreen.columnsFor(984, normal), 4);
+      expect(ShowcaseScreen.columnsFor(1100, normal), 4);
+      // Larger text needs wider cards.
+      expect(ShowcaseScreen.columnsFor(350, const TextScaler.linear(1.5)), 1);
+      expect(ShowcaseScreen.columnsFor(728, const TextScaler.linear(2)), 2);
+      expect(ShowcaseScreen.columnsFor(1100, const TextScaler.linear(2)), 3);
+    });
+
+    testWidgets('Cards in a row are equally tall and their creators line up', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        showcaseTestApp([
+          firstProject.copyWith(
+            description: 'Short.',
+            tags: [],
+            authorName: 'Ada Yilmaz',
           ),
-          showcase('c', daysAgo: 2).copyWith(title: 'Third'),
+          secondProject.copyWith(
+            description: 'A much longer description. ' * 6,
+            tags: ['Flutter', 'Firebase', 'Maps'],
+            authorName: 'Berk Demir',
+          ),
         ]),
       );
       await tester.pumpAndSettle();
 
-      final first = tester.getTopLeft(find.text('First'));
-      final second = tester.getTopLeft(find.text('Second'));
-      final third = tester.getTopLeft(find.text('Third'));
-      expect(second.dy, first.dy);
-      expect(second.dx, greaterThan(first.dx + 300));
-      expect(third.dx, first.dx);
-      expect(third.dy, greaterThan(first.dy));
-      expect(tester.takeException(), isNull);
+      final cards = find.byType(CampuslyCard);
+      expect(
+        tester.getSize(cards.first).height,
+        tester.getSize(cards.last).height,
+      );
+      expect(
+        tester.getRect(find.text('Ada Yilmaz')).bottom,
+        tester.getRect(find.text('Berk Demir')).bottom,
+      );
+    });
+
+    testWidgets('Long content fits every screen size without overflowing', (
+      tester,
+    ) async {
+      final busy = firstProject.copyWith(
+        title: 'An unusually long project title that wraps ' * 3,
+        description: 'Details. ' * 100,
+        tags: ['Machine learning', 'Embedded systems', 'UX research'],
+        authorName: 'A student with a remarkably long name',
+        projectUrl: 'https://github.com/example/solar',
+      );
+      for (final (size, textScale) in [
+        (const Size(320, 568), 1.0),
+        (const Size(375, 667), 1.0),
+        (const Size(390, 844), 1.3),
+        (const Size(430, 932), 1.0),
+        (const Size(768, 1024), 1.0),
+        (const Size(1024, 768), 1.5),
+        (const Size(1440, 900), 2.0),
+      ]) {
+        useScreen(tester, size);
+        await tester.pumpWidget(
+          showcaseTestApp([
+            busy,
+            secondProject,
+            busy.copyWith(id: 'busy-2', imageUrl: solarImage),
+          ], textScale: textScale),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size × $textScale');
+      }
     });
 
     testWidgets('Long content and large text on a small phone do not '
@@ -357,6 +489,101 @@ void main() {
         find.textContaining('An unusually long project title'),
       );
       expect(title.maxLines, 2);
+    });
+  });
+
+  group('Skill chips on one line', () {
+    /// [labels] in a box [width] wide, two at most.
+    Future<void> pumpChips(
+      WidgetTester tester,
+      List<String> labels,
+      double width,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: SkillChips(labels: labels, maxShown: 2, singleLine: true),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// The chips that are drawn, rather than kept aside.
+    List<String> shown(WidgetTester tester) => [
+      for (final label in [
+        'Flutter',
+        'UI',
+        'Science Communication',
+        '+1',
+        '+2',
+      ])
+        if (find.text(label).hitTestable().evaluate().isNotEmpty) label,
+    ];
+
+    testWidgets('shows two skills and the count when they fit', (tester) async {
+      await pumpChips(tester, ['Flutter', 'UI', 'Maps'], 600);
+      expect(shown(tester), ['Flutter', 'UI', '+1']);
+    });
+
+    testWidgets('moves a skill that does not fit into the count', (
+      tester,
+    ) async {
+      await pumpChips(tester, [
+        'Flutter',
+        'Science Communication',
+        'Maps',
+      ], 250);
+      expect(shown(tester), ['Flutter', '+2']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shortens a first skill longer than the line', (tester) async {
+      await pumpChips(tester, ['Science Communication', 'Maps'], 150);
+      expect(shown(tester), ['Science Communication', '+1']);
+      final chip = tester.getRect(find.text('Science Communication'));
+      expect(chip.right, lessThanOrEqualTo(150));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('chips kept aside are not read out', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpChips(tester, ['Flutter', 'Science Communication', 'X'], 250);
+      expect(find.bySemanticsLabel('Flutter'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 more'), findsOneWidget);
+      expect(find.bySemanticsLabel('Science Communication'), findsNothing);
+      expect(find.bySemanticsLabel('1 more'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('portfolio cards keep their skills on one line', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        showcaseTestApp([
+          firstProject.copyWith(
+            tags: ['Biology', 'Science Communication', 'Physics'],
+          ),
+          secondProject,
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      final chips = find.descendant(
+        of: find.byType(SkillChips).first,
+        matching: find.byType(Text),
+      );
+      final tops = {
+        for (final element in chips.hitTestable().evaluate())
+          tester.getRect(find.byWidget(element.widget)).top,
+      };
+      expect(tops, hasLength(1));
+      expect(tester.takeException(), isNull);
     });
   });
 

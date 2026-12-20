@@ -117,16 +117,13 @@ void main() {
     ]) {
       expect(find.text(old), findsNothing);
     }
-    // Two projects fit on a phone, even with the wide test font, which
-    // moves the button under the title.
-    expect(
-      tester.getRect(find.text('Campus Solar Tracker')).top,
-      lessThan(844 / 2),
-    );
-    expect(
-      tester.getRect(find.text('Visual Story Archive')).bottom,
-      lessThan(844),
-    );
+    // Two projects fit on a phone, side by side, even with the wide test
+    // font, which moves the button under the title.
+    final first = tester.getRect(find.text('Campus Solar Tracker'));
+    final second = tester.getRect(find.text('Visual Story Archive'));
+    expect(second.top, first.top);
+    expect(first.bottom, lessThan(844));
+    expect(second.bottom, lessThan(844));
   });
 
   testWidgets('the create button shares the title row when there is room', (

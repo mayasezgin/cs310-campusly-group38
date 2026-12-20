@@ -13,7 +13,8 @@ import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
 import 'showcase_details_screen.dart';
 
-/// Student Showcase: search, skill filters and compact project cards.
+/// Student Showcase: search, skill filters and a portfolio grid of project
+/// cards with their images.
 ///
 /// The Community tab shows it under its own header.
 class ShowcaseScreen extends StatefulWidget {
@@ -21,6 +22,26 @@ class ShowcaseScreen extends StatefulWidget {
 
   /// Opens a project. Defaults to pushing [ShowcaseDetailsScreen].
   final ValueChanged<Showcase>? onOpenProject;
+
+  /// Narrowest card, at the default text size. Larger text needs wider
+  /// cards, so fewer fit side by side.
+  static const minCardWidth = 140.0;
+
+  /// How many cards fit side by side in [width]: two on phones, three on
+  /// small tablets and four on larger screens, but fewer when the cards
+  /// would be narrower than [minCardWidth] at the text size of [textScaler],
+  /// down to one column on small phones or with very large text.
+  static int columnsFor(double width, TextScaler textScaler) {
+    final maxColumns = width >= 900
+        ? 4
+        : width >= 600
+        ? 3
+        : 2;
+    final textScale = textScaler.scale(14) / 14;
+    const gap = AppSpacing.md;
+    final fit = ((width + gap) / (minCardWidth * textScale + gap)).floor();
+    return fit.clamp(1, maxColumns);
+  }
 
   @override
   State<ShowcaseScreen> createState() => _ShowcaseScreenState();
@@ -141,13 +162,17 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xl),
             sliver: CommunityCardSliver(
+              columnCount: (context, width) => ShowcaseScreen.columnsFor(
+                width,
+                MediaQuery.textScalerOf(context),
+              ),
               // Empty while loading or with an error or no matches.
               itemCount: provider.isLoading || provider.hasError
                   ? 0
                   : filteredProjects.length,
               itemBuilder: (context, index) {
                 final project = filteredProjects[index];
-                return _ShowcaseCard(
+                return _PortfolioCard(
                   project: project,
                   onTap: () => _openProject(project),
                 );
@@ -160,16 +185,14 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
   }
 }
 
-/// A project: its image or a small light bulb tile, the title, two lines
-/// of description, up to three skills and the creator.
-class _ShowcaseCard extends StatelessWidget {
-  const _ShowcaseCard({required this.project, required this.onTap});
+/// A project in the portfolio grid: its image (or a light bulb tile) across
+/// the top at 16:10, then the title, two lines of description, up to two
+/// skills and the creator.
+class _PortfolioCard extends StatelessWidget {
+  const _PortfolioCard({required this.project, required this.onTap});
 
   final Showcase project;
   final VoidCallback onTap;
-
-  /// Side of the image.
-  static const imageSide = 76.0;
 
   @override
   Widget build(BuildContext context) {
@@ -177,70 +200,90 @@ class _ShowcaseCard extends StatelessWidget {
 
     return CampuslyCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Cards in a row are equally tall, so the creators line up at the
+        // bottom.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          SizedBox.square(
-            dimension: imageSide,
-            child: ProjectImage(
-              project: project,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  project.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The card's rounded corners clip the image.
+              AspectRatio(
+                aspectRatio: ProjectImage.aspectRatio,
+                child: ProjectImage(project: project),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  project.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
-                ),
-                if (project.tags.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  SkillChips(labels: project.tags, maxShown: 3),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.person_outline,
-                      size: AppIconSize.xs,
-                      color: AppColors.muted,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        project.authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelMedium?.copyWith(
-                          color: AppColors.muted,
-                        ),
+                    Text(
+                      project.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (project.projectUrl != null)
-                      const Icon(
-                        Icons.link,
-                        size: AppIconSize.xs,
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      project.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
                         color: AppColors.muted,
-                        semanticLabel: 'Has a project link',
                       ),
+                    ),
+                    if (project.tags.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      SkillChips(
+                        labels: project.tags,
+                        maxShown: 2,
+                        singleLine: true,
+                      ),
+                    ],
                   ],
                 ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.person_outline,
+                  size: AppIconSize.xs,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    project.authorName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
+                if (project.projectUrl != null)
+                  const Icon(
+                    Icons.link,
+                    size: AppIconSize.xs,
+                    color: AppColors.muted,
+                    semanticLabel: 'Has a project link',
+                  ),
               ],
             ),
           ),
