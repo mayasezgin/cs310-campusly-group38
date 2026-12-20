@@ -730,7 +730,10 @@ void main() {
 
       // Images cannot load in widget tests, like a broken link.
       await tester.pumpAndSettle();
-      expect(find.textContaining('did not load as an image'), findsOneWidget);
+      expect(find.text('Image did not load'), findsOneWidget);
+      // Replace and Remove stay available on a broken link.
+      expect(find.text('Replace image'), findsOneWidget);
+      expect(find.text('Remove image'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // A broken image does not stop the event from saving.

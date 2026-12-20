@@ -19,6 +19,8 @@ import 'add_event_screen.dart';
 /// Firestore and lets the club add, edit and delete events or log out.
 ///
 /// Shown through the club auth gate, so it is only reachable when signed in.
+/// It opens from the Profile tab, and its back button returns there with the
+/// club still signed in, so the club keeps the five tabs without logging out.
 /// The events come from [EventProvider], filtered by the club's Firebase UID,
 /// so a change made anywhere in the app shows up here by itself.
 class ClubDashboardScreen extends StatefulWidget {
@@ -128,7 +130,11 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
     final upcoming = events.where((e) => e.endAt.isAfter(now)).length;
 
     return Scaffold(
+      // The standard back button, shown whenever there is a page below,
+      // such as Profile.
+      appBar: AppBar(title: const Text('Club Dashboard')),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
@@ -137,7 +143,8 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.xl,
-                      AppSpacing.xl,
+                      // The app bar already spaces the hero from the top.
+                      AppSpacing.sm,
                       AppSpacing.xl,
                       0,
                     ),

@@ -637,7 +637,7 @@ void main() {
         'Description',
         'Tags (optional)',
         'Project Link (optional)',
-        'Image Link (optional)',
+        'Project Image URL (optional)',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
@@ -648,7 +648,10 @@ void main() {
 
     testWidgets('checks the image link', (tester) async {
       await pumpScreen(tester, const ShowcaseFormScreen());
-      await tester.enterText(field('Image Link (optional)'), 'example.com/a');
+      await tester.enterText(
+        field('Project Image URL (optional)'),
+        'example.com/a',
+      );
       await tester.tap(find.text('Share Project'));
       await tester.pumpAndSettle();
       expect(

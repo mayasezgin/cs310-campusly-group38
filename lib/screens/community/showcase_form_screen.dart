@@ -5,8 +5,11 @@ import '../../models/showcase.dart';
 import '../../repositories/data_exception.dart';
 import '../../state/showcase_provider.dart';
 import '../../utils/validators.dart';
+import '../../widgets/community_tags.dart';
+import '../../widgets/form/form_scaffold.dart';
+import '../../widgets/form/form_section.dart';
+import '../../widgets/form/image_link_field.dart';
 import '../../widgets/form/labeled_text_field.dart';
-import 'community_form_scaffold.dart';
 import 'community_widgets.dart';
 
 /// Form for posting a new Student Showcase project, or editing one of the
@@ -116,67 +119,89 @@ class _ShowcaseFormScreenState extends State<ShowcaseFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CommunityFormScaffold(
+    return FormScaffold(
       title: _isEditing ? 'Edit Project' : 'Share a Project',
+      intro: 'All fields are required unless marked optional.',
       formKey: _formKey,
       submitLabel: _isEditing ? 'Save Changes' : 'Share Project',
       onSubmit: _save,
       isSaving: _isSaving,
       errorMessage: _errorMessage,
       fields: [
-        LabeledTextField(
-          label: 'Project Title',
-          controller: _title,
-          hintText: 'e.g. Campus Navigation App',
-          textInputAction: TextInputAction.next,
-          validator: (value) => Validators.length(
-            value,
-            'Project title',
-            min: 3,
-            max: Showcase.titleMaxLength,
-          ),
+        FormSection(
+          title: 'Project',
+          first: true,
+          children: [
+            LabeledTextField(
+              label: 'Project Title',
+              controller: _title,
+              hintText: 'e.g. Campus Navigation App',
+              textInputAction: TextInputAction.next,
+              validator: (value) => Validators.length(
+                value,
+                'Project title',
+                min: 3,
+                max: Showcase.titleMaxLength,
+              ),
+            ),
+            LabeledTextField(
+              label: 'Description',
+              controller: _description,
+              hintText: 'What did you build, and how?',
+              // Starts compact and grows with the text.
+              minLines: 3,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+              validator: (value) => Validators.length(
+                value,
+                'Description',
+                min: 10,
+                max: Showcase.descriptionMaxLength,
+              ),
+            ),
+            LabeledTextField(
+              label: 'Tags (optional)',
+              controller: _tags,
+              hintText: 'Flutter, Firebase, UI design',
+              textInputAction: TextInputAction.next,
+              validator: commaListValidator(
+                'Tags',
+                maxItems: Showcase.maxTags,
+                maxLength: Showcase.tagMaxLength,
+              ),
+            ),
+          ],
         ),
-        LabeledTextField(
-          label: 'Description',
-          controller: _description,
-          hintText: 'What did you build, and how?',
-          // Starts compact and grows with the text.
-          minLines: 3,
-          maxLines: 8,
-          keyboardType: TextInputType.multiline,
-          validator: (value) => Validators.length(
-            value,
-            'Description',
-            min: 10,
-            max: Showcase.descriptionMaxLength,
-          ),
-        ),
-        LabeledTextField(
-          label: 'Tags (optional)',
-          controller: _tags,
-          hintText: 'Flutter, Firebase, UI design',
-          textInputAction: TextInputAction.next,
-          validator: commaListValidator(
-            'Tags',
-            maxItems: Showcase.maxTags,
-            maxLength: Showcase.tagMaxLength,
-          ),
-        ),
-        LabeledTextField(
-          label: 'Project Link (optional)',
-          controller: _projectUrl,
-          hintText: 'https://github.com/...',
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.next,
-          validator: optionalLinkValidator(maxLength: Showcase.urlMaxLength),
-        ),
-        LabeledTextField(
-          label: 'Image Link (optional)',
-          controller: _imageUrl,
-          hintText: 'https://...',
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          validator: optionalLinkValidator(maxLength: Showcase.urlMaxLength),
+        FormSection(
+          title: 'Link and image',
+          children: [
+            LabeledTextField(
+              label: 'Project Link (optional)',
+              controller: _projectUrl,
+              hintText: 'https://github.com/...',
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+              validator: optionalLinkValidator(
+                maxLength: Showcase.urlMaxLength,
+              ),
+            ),
+            ImageLinkField(
+              controller: _imageUrl,
+              label: 'Project Image URL (optional)',
+              validator: optionalLinkValidator(
+                maxLength: Showcase.urlMaxLength,
+              ),
+              fallback: const ProjectImageFallback(),
+              aspectRatio: ProjectImage.aspectRatio,
+              previewLabel: 'Project image preview',
+              emptyMessage:
+                  'Without an image, your project shows a light bulb tile.',
+              loadedMessage: 'Shown on your project card.',
+              brokenMessage:
+                  'Check the link. Until it works, your project shows a light '
+                  'bulb tile.',
+            ),
+          ],
         ),
       ],
     );

@@ -5,8 +5,9 @@ import '../../models/collaboration.dart';
 import '../../repositories/data_exception.dart';
 import '../../state/collaboration_provider.dart';
 import '../../utils/validators.dart';
+import '../../widgets/form/form_scaffold.dart';
+import '../../widgets/form/form_section.dart';
 import '../../widgets/form/labeled_text_field.dart';
-import 'community_form_scaffold.dart';
 import 'community_widgets.dart';
 
 /// Form for posting a Project Collaboration idea, or editing one of the
@@ -121,73 +122,92 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CommunityFormScaffold(
+    return FormScaffold(
       title: _isEditing ? 'Edit Collaboration' : 'Find Teammates',
+      intro: 'All fields are required.',
       formKey: _formKey,
       submitLabel: _isEditing ? 'Save Changes' : 'Post Collaboration',
       onSubmit: _save,
       isSaving: _isSaving,
       errorMessage: _errorMessage,
       fields: [
-        LabeledTextField(
-          label: 'Project Idea',
-          controller: _title,
-          hintText: 'e.g. Study group matching app',
-          textInputAction: TextInputAction.next,
-          validator: (value) => Validators.length(
-            value,
-            'Project idea',
-            min: 3,
-            max: Collaboration.titleMaxLength,
-          ),
+        FormSection(
+          title: 'Idea',
+          first: true,
+          children: [
+            LabeledTextField(
+              label: 'Project Idea',
+              controller: _title,
+              hintText: 'e.g. Study group matching app',
+              textInputAction: TextInputAction.next,
+              validator: (value) => Validators.length(
+                value,
+                'Project idea',
+                min: 3,
+                max: Collaboration.titleMaxLength,
+              ),
+            ),
+            LabeledTextField(
+              label: 'Description',
+              controller: _description,
+              hintText:
+                  'What is the project about, and what will teammates do?',
+              // Starts compact and grows with the text.
+              minLines: 3,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+              validator: (value) => Validators.length(
+                value,
+                'Description',
+                min: 10,
+                max: Collaboration.descriptionMaxLength,
+              ),
+            ),
+          ],
         ),
-        LabeledTextField(
-          label: 'Description',
-          controller: _description,
-          hintText: 'What is the project about, and what will teammates do?',
-          // Starts compact and grows with the text.
-          minLines: 3,
-          maxLines: 8,
-          keyboardType: TextInputType.multiline,
-          validator: (value) => Validators.length(
-            value,
-            'Description',
-            min: 10,
-            max: Collaboration.descriptionMaxLength,
-          ),
-        ),
-        LabeledTextField(
-          label: 'Skills Needed',
-          controller: _skills,
-          hintText: 'Flutter, UI design, Python',
-          textInputAction: TextInputAction.done,
-          validator: commaListValidator(
-            'Skills',
-            maxItems: Collaboration.maxSkills,
-            maxLength: Collaboration.skillMaxLength,
-            required: true,
-          ),
-        ),
-        FieldLabel(
-          label: 'Teammates Needed',
-          child: DropdownButtonFormField<int>(
-            initialValue: _maxCollaborators,
-            decoration: campuslyInputDecoration(context),
-            items: [
-              for (
-                var count = _minCollaborators;
-                count <= Collaboration.collaboratorLimit;
-                count++
-              )
-                DropdownMenuItem(
-                  value: count,
-                  child: Text(count == 1 ? '1 teammate' : '$count teammates'),
-                ),
-            ],
-            onChanged: _isSaving
-                ? null
-                : (value) => setState(() => _maxCollaborators = value!),
-          ),
+        FormSection(
+          title: 'Team',
+          children: [
+            LabeledTextField(
+              label: 'Skills Needed',
+              controller: _skills,
+              hintText: 'Flutter, UI design, Python',
+              textInputAction: TextInputAction.done,
+              validator: commaListValidator(
+                'Skills',
+                maxItems: Collaboration.maxSkills,
+                maxLength: Collaboration.skillMaxLength,
+                required: true,
+              ),
+            ),
+            FieldLabel(
+              label: 'Teammates Needed',
+              child: DropdownButtonFormField<int>(
+                initialValue: _maxCollaborators,
+                // Fills the field, so large text shortens the label instead
+                // of overflowing.
+                isExpanded: true,
+                decoration: campuslyInputDecoration(context),
+                items: [
+                  for (
+                    var count = _minCollaborators;
+                    count <= Collaboration.collaboratorLimit;
+                    count++
+                  )
+                    DropdownMenuItem(
+                      value: count,
+                      child: Text(
+                        count == 1 ? '1 teammate' : '$count teammates',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _isSaving
+                    ? null
+                    : (value) => setState(() => _maxCollaborators = value!),
+              ),
+            ),
+          ],
         ),
       ],
     );

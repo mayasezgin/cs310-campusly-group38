@@ -189,11 +189,7 @@ class _AccountCard extends StatelessWidget {
             child: OutlinedButton(
               onPressed: () =>
                   Navigator.of(context).pushNamed(ClubSignUpScreen.routeName),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppSizes.control),
-                foregroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.onPrimaryMuted),
-              ),
+              style: _outlineOnDarkButton,
               child: const Text('Sign Up'),
             ),
           ),
@@ -303,11 +299,39 @@ class _AccountCard extends StatelessWidget {
     );
   }
 
+  /// Lime button with dark text, the card's main action.
   static final _lightButton = FilledButton.styleFrom(
     minimumSize: const Size.fromHeight(AppSizes.control),
     backgroundColor: AppColors.accent,
     foregroundColor: AppColors.primary,
+    disabledBackgroundColor: AppColors.onPrimaryMuted,
+    disabledForegroundColor: AppColors.primary,
   );
+
+  /// Clear button with a light outline and white text, next to
+  /// [_lightButton] on the dark card.
+  ///
+  /// The theme fills outlined buttons white, so the fill is cleared here:
+  /// white text on the theme's fill would be invisible. Hover, focus and
+  /// press add a faint white wash, and focus also brightens the outline.
+  static final _outlineOnDarkButton =
+      OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppSizes.control),
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.surface,
+        disabledForegroundColor: AppColors.onPrimaryMuted,
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.focused)
+                ? AppColors.accent
+                : AppColors.onPrimaryMuted,
+            width: states.contains(WidgetState.focused)
+                ? AppBorders.focused
+                : AppBorders.thin,
+          ),
+        ),
+      );
 }
 
 /// A small rounded label on the account card.
