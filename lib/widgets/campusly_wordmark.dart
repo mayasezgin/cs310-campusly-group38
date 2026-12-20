@@ -24,6 +24,17 @@ class CampuslyWordmark extends StatelessWidget {
   /// What screen readers read.
   static const semanticsLabel = 'Campusly';
 
+  /// Style of the letters: the platform's bold sans-serif, tightly spaced.
+  /// The launch animation uses it too, so both read as the same wordmark.
+  static TextStyle textStyle({required double size, required Color color}) =>
+      TextStyle(
+        color: color,
+        fontSize: size,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.05 * size,
+        height: 1.1,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -44,13 +55,7 @@ class CampuslyWordmark extends StatelessWidget {
           ),
           maxLines: 1,
           softWrap: false,
-          style: TextStyle(
-            color: color,
-            fontSize: size,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.05 * size,
-            height: 1.1,
-          ),
+          style: textStyle(size: size, color: color),
         ),
       ),
     );

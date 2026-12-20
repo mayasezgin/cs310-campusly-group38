@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
@@ -25,11 +26,16 @@ import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
 import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
+import 'widgets/campusly_launch_splash.dart';
 import 'widgets/campusly_navigation_bar.dart';
 import 'screens/community_discovery_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The native launch screen stays up until the first frame: give the system
+  // bars their launch colors now, before Firebase starts.
+  SystemChrome.setSystemUIOverlayStyle(CampuslyLaunchSplash.systemUiStyle);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -69,13 +75,17 @@ Future<void> main() async {
           collaborations: FirestoreCollaborationRepository(),
         ),
       ],
-      child: const CampuslyApp(),
+      child: const CampuslyApp(launchSplash: true),
     ),
   );
 }
 
 class CampuslyApp extends StatelessWidget {
-  const CampuslyApp({super.key});
+  const CampuslyApp({super.key, this.launchSplash = false});
+
+  /// Whether to play the launch animation over the app as it starts. Only
+  /// [main] turns it on: it continues the native launch screen.
+  final bool launchSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +95,12 @@ class CampuslyApp extends StatelessWidget {
 
       // Colors, typography and component styles for every screen.
       theme: AppTheme.light(),
+
+      // The launch animation covers the app while it builds underneath. Its
+      // state lives as long as the app, so it plays once per cold launch.
+      builder: launchSplash
+          ? (context, child) => CampuslyLaunchSplash(child: child!)
+          : null,
 
       home: const _CampuslyNavigation(),
       routes: clubRoutes,

@@ -12,8 +12,18 @@ abstract final class AppMotion {
   /// A control's selection, such as the navigation indicator growing.
   static const medium = Duration(milliseconds: 200);
 
+  /// The launch animation that turns the "c." mark into the wordmark.
+  static const launch = Duration(milliseconds: 400);
+
+  /// How long the finished launch wordmark stays before it fades out.
+  static const launchHold = Duration(milliseconds: 800);
+
   /// Fast at first, then settling: changes start at once and end gently.
   static const curve = Curves.easeOutCubic;
+
+  /// Starts and ends at rest, for something that travels across the screen,
+  /// such as the orange dot of the launch animation.
+  static const travelCurve = Curves.easeInOutCubic;
 
   /// Whether the system asks for reduced motion (iOS Reduce Motion, Android
   /// Remove animations).
