@@ -118,8 +118,6 @@ class _ShowcaseFormScreenState extends State<ShowcaseFormScreen> {
   Widget build(BuildContext context) {
     return CommunityFormScaffold(
       title: _isEditing ? 'Edit Project' : 'Share a Project',
-      eyebrow: _isEditing ? 'Update your showcase' : 'Student showcase',
-      hint: 'Title and description are required.',
       formKey: _formKey,
       submitLabel: _isEditing ? 'Save Changes' : 'Share Project',
       onSubmit: _save,
@@ -142,7 +140,9 @@ class _ShowcaseFormScreenState extends State<ShowcaseFormScreen> {
           label: 'Description',
           controller: _description,
           hintText: 'What did you build, and how?',
-          maxLines: 5,
+          // Starts compact and grows with the text.
+          minLines: 3,
+          maxLines: 8,
           keyboardType: TextInputType.multiline,
           validator: (value) => Validators.length(
             value,

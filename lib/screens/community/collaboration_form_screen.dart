@@ -123,8 +123,6 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
   Widget build(BuildContext context) {
     return CommunityFormScaffold(
       title: _isEditing ? 'Edit Collaboration' : 'Find Teammates',
-      eyebrow: _isEditing ? 'Update your idea' : 'Project collaboration',
-      hint: 'Describe your idea and the skills you are looking for.',
       formKey: _formKey,
       submitLabel: _isEditing ? 'Save Changes' : 'Post Collaboration',
       onSubmit: _save,
@@ -147,7 +145,9 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
           label: 'Description',
           controller: _description,
           hintText: 'What is the project about, and what will teammates do?',
-          maxLines: 5,
+          // Starts compact and grows with the text.
+          minLines: 3,
+          maxLines: 8,
           keyboardType: TextInputType.multiline,
           validator: (value) => Validators.length(
             value,

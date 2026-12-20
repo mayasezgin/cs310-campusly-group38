@@ -21,6 +21,7 @@ class LabeledTextField extends StatelessWidget {
     this.obscureText = false,
     this.readOnly = false,
     this.maxLines = 1,
+    this.minLines,
     this.suffixIcon,
     this.onTap,
     this.autofillHints,
@@ -35,6 +36,9 @@ class LabeledTextField extends StatelessWidget {
   final bool obscureText;
   final bool readOnly;
   final int maxLines;
+
+  /// Lines shown while empty, for a field that grows up to [maxLines].
+  final int? minLines;
   final Widget? suffixIcon;
   final VoidCallback? onTap;
   final Iterable<String>? autofillHints;
@@ -51,6 +55,7 @@ class LabeledTextField extends StatelessWidget {
         obscureText: obscureText,
         readOnly: readOnly,
         maxLines: maxLines,
+        minLines: minLines,
         onTap: onTap,
         autofillHints: autofillHints,
         autovalidateMode: AutovalidateMode.onUserInteraction,

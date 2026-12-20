@@ -4,8 +4,15 @@ import 'package:provider/provider.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../state/club_auth_provider.dart';
+import '../../theme/app_spacing.dart';
 import '../../widgets/account_role_selector.dart';
+import '../../widgets/auth_page.dart';
+import '../../widgets/form/form_error_banner.dart';
+import '../../widgets/form/labeled_text_field.dart';
+import '../../widgets/primary_button.dart';
 
+/// Asks a signed-in account without a profile (one created before account
+/// types existed) whether it is a student or a club, and for its name.
 class AccountProfileScreen extends StatefulWidget {
   const AccountProfileScreen({super.key, required this.initialName});
 
@@ -51,65 +58,62 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<ClubAuthProvider>();
+    final isClub = _role == UserRole.club;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Complete Profile')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Choose your account type'),
-                const SizedBox(height: 16),
-                AccountRoleSelector(
+    return AuthPage(
+      title: 'Complete your profile',
+      subtitle: 'Choose your account type to continue.',
+      children: [
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FieldLabel(
+                label: 'Account Type',
+                child: AccountRoleSelector(
                   role: _role,
                   onChanged: auth.isBusy
                       ? null
                       : (role) => setState(() => _role = role),
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _name,
-                  decoration: InputDecoration(
-                    labelText: _role == UserRole.club
-                        ? 'Club Name'
-                        : 'Full Name',
-                  ),
-                  validator: (value) {
-                    final length = value?.trim().length ?? 0;
-                    return length < 3 || length > 60
-                        ? 'Enter a name between 3 and 60 characters.'
-                        : null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                FilledButton(
-                  onPressed: auth.isBusy ? null : _save,
-                  child: const Text('Continue'),
-                ),
-                TextButton(
-                  onPressed: auth.isBusy ? null : auth.signOut,
-                  child: const Text('Log Out'),
-                ),
-              ],
-            ),
+              ),
+              LabeledTextField(
+                label: isClub ? 'Club Name' : 'Full Name',
+                controller: _name,
+                hintText: isClub
+                    ? 'e.g. Campus Sustainability Club'
+                    : 'Your full name',
+                textInputAction: TextInputAction.done,
+                validator: (value) {
+                  final length = value?.trim().length ?? 0;
+                  return length < 3 || length > 60
+                      ? 'Enter a name between 3 and 60 characters.'
+                      : null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (_error != null) FormErrorBanner(message: _error!),
+              PrimaryButton(
+                label: 'Continue',
+                onPressed: auth.isBusy ? null : _save,
+                isLoading: auth.isBusy,
+              ),
+            ],
           ),
         ),
-      ),
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: auth.isBusy ? null : auth.signOut,
+          child: const Text('Log Out'),
+        ),
+      ],
     );
   }
 }
 
+/// Shown once a student account is ready, when the account flow was opened
+/// from a place that doesn't close it by itself.
 class StudentAccountScreen extends StatelessWidget {
   const StudentAccountScreen({super.key});
 
@@ -117,30 +121,20 @@ class StudentAccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<ClubAuthProvider>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Student Account')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Welcome, ${auth.account?.name ?? 'Student'}'),
-              const SizedBox(height: 16),
-              const Text('Your student account is ready.'),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Back to Campusly'),
-              ),
-              TextButton(
-                onPressed: auth.isBusy ? null : auth.signOut,
-                child: const Text('Log Out'),
-              ),
-            ],
-          ),
+    return AuthPage(
+      title: 'Welcome, ${auth.account?.name ?? 'Student'}',
+      subtitle: 'Your student account is ready.',
+      children: [
+        PrimaryButton(
+          label: 'Back to Campusly',
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
-      ),
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: auth.isBusy ? null : auth.signOut,
+          child: const Text('Log Out'),
+        ),
+      ],
     );
   }
 }

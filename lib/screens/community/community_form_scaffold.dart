@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
-import '../../theme/club_theme.dart';
+import '../../widgets/bottom_action_bar.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/primary_button.dart';
 
-/// Shared layout of the Community forms: a titled app bar, a scrolling form
-/// and a submit button pinned to the bottom.
+/// Shared layout of the Community forms: a titled app bar, the fields, and
+/// the submit button in a bar at the bottom.
+///
+/// The button stays on screen while the fields scroll, and rides above the
+/// keyboard while typing. On large screens the form is centered at a
+/// readable width.
 class CommunityFormScaffold extends StatelessWidget {
   const CommunityFormScaffold({
     super.key,
     required this.title,
-    required this.eyebrow,
-    required this.hint,
     required this.formKey,
     required this.fields,
     required this.submitLabel,
@@ -23,8 +25,6 @@ class CommunityFormScaffold extends StatelessWidget {
   });
 
   final String title;
-  final String eyebrow;
-  final String hint;
   final GlobalKey<FormState> formKey;
   final List<Widget> fields;
   final String submitLabel;
@@ -34,75 +34,62 @@ class CommunityFormScaffold extends StatelessWidget {
   /// Error from saving, for example no connection.
   final String? errorMessage;
 
+  /// The form is at most this wide on large screens.
+  static const maxFormWidth = 640.0;
+
   @override
   Widget build(BuildContext context) {
+    final error = errorMessage;
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
-          title,
-          style: AppTextStyles.sectionTitle(
-            context,
-          )?.copyWith(color: ClubPalette.primary, fontWeight: FontWeight.w700),
-        ),
+        backgroundColor: AppColors.background,
+        scrolledUnderElevation: 0,
+        title: Text(title),
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Form(
-                key: formKey,
-                child: Scrollbar(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      AppSpacing.sm,
-                      AppSpacing.xl,
-                      AppSpacing.lg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          eyebrow.toUpperCase(),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: ClubPalette.muted,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.4,
-                              ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(hint, style: AppTextStyles.caption(context)),
-                        const SizedBox(height: AppSpacing.lg),
-                        ...fields,
-                      ],
+      body: Column(
+        children: [
+          Expanded(
+            child: Form(
+              key: formKey,
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.sm,
+                    AppSpacing.page,
+                    AppSpacing.sm,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: maxFormWidth),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: fields,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.sm,
-                AppSpacing.xl,
-                AppSpacing.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (errorMessage != null)
-                    FormErrorBanner(message: errorMessage!),
-                  PrimaryButton(
-                    label: submitLabel,
-                    onPressed: onSubmit,
-                    isLoading: isSaving,
-                  ),
-                ],
-              ),
+          ),
+          BottomActionBar(
+            maxWidth: maxFormWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null) FormErrorBanner(message: error),
+                PrimaryButton(
+                  label: submitLabel,
+                  onPressed: onSubmit,
+                  isLoading: isSaving,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

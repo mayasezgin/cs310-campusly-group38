@@ -5,13 +5,17 @@ import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
 import '../../state/club_auth_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../widgets/auth_page.dart';
+import '../../widgets/campusly_card.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/primary_button.dart';
 
-/// Asks a signed-in club to verify its email before it can open the Club
-/// Dashboard.
+/// Asks a signed-in account to verify its email before a club can open the
+/// Club Dashboard or a student can post in Community.
 ///
 /// Shown by the club auth gate while the club's email isn't verified. The
 /// gate opens the dashboard by itself as soon as [ClubAuthProvider] sees the
@@ -137,7 +141,6 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final auth = context.watch<ClubAuthProvider>();
     final email = auth.account?.email ?? '';
     _shownCooldownSeconds = _cooldownSeconds(auth);
@@ -158,95 +161,67 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       null => (null, false),
     };
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Home'), centerTitle: false),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.sm,
-            AppSpacing.xl,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Icon(
-                Icons.mark_email_unread_outlined,
-                size: 56,
-                color: colors.primary,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Verify your email',
-                style: AppTextStyles.screenTitle(context),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Confirm the email address of your club account to open the '
-                'Club Dashboard and publish events.',
-                style: AppTextStyles.body(context),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              _EmailBox(email: email),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Open the verification link we sent to this address. If you '
-                "can't find the email, check your spam or junk folder. Then "
-                "come back and tap I've Verified My Email.",
-                style: AppTextStyles.body(context),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (message != null)
-                isError
-                    ? FormErrorBanner(message: message)
-                    : _SuccessBanner(message: message),
-              PrimaryButton(
-                label: "I've Verified My Email",
-                onPressed: _checkNow,
-                isLoading: auth.isCheckingEmailVerification,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton(
-                onPressed: auth.canResendVerificationEmail ? _resend : null,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  textStyle: AppTextStyles.button,
-                ),
-                child: auth.isSendingVerificationEmail
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : const Text('Resend Verification Email'),
-              ),
-              if (_shownCooldownSeconds > 0) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'You can request another email in '
-                  '$_shownCooldownSeconds seconds.',
-                  style: AppTextStyles.caption(context),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              TextButton(
-                onPressed: auth.isBusy ? null : _logOut,
-                child: const Text('Log Out'),
-              ),
-            ],
-          ),
+    final isClub = auth.account?.isClub ?? false;
+
+    return AuthPage(
+      title: 'Verify your email',
+      subtitle: isClub
+          ? 'Confirm your club email to open the Club Dashboard and publish '
+                'events.'
+          : 'Confirm your email to share projects and join teams in '
+                'Community.',
+      children: [
+        _EmailBox(email: email),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Open the verification link we sent to this address. If you '
+          "can't find the email, check your spam or junk folder. Then "
+          "come back and tap I've Verified My Email.",
+          style: AppTextStyles.body(context)?.copyWith(color: AppColors.muted),
         ),
-      ),
+        const SizedBox(height: AppSpacing.xl),
+        if (message != null)
+          isError
+              ? FormErrorBanner(message: message)
+              : _SuccessBanner(message: message),
+        PrimaryButton(
+          label: "I've Verified My Email",
+          onPressed: _checkNow,
+          isLoading: auth.isCheckingEmailVerification,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton(
+          onPressed: auth.canResendVerificationEmail ? _resend : null,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(AppSizes.control),
+            backgroundColor: AppColors.surface,
+          ),
+          child: auth.isSendingVerificationEmail
+              ? const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : const Text('Resend Verification Email'),
+        ),
+        if (_shownCooldownSeconds > 0) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'You can request another email in $_shownCooldownSeconds seconds.',
+            style: AppTextStyles.caption(context),
+            textAlign: TextAlign.center,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: auth.isBusy ? null : _logOut,
+          child: const Text('Log Out'),
+        ),
+      ],
     );
   }
 }
 
+/// The address the link was sent to.
 class _EmailBox extends StatelessWidget {
   const _EmailBox({required this.email});
 
@@ -254,25 +229,34 @@ class _EmailBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+    return CampuslyCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
       ),
       child: Row(
         children: [
-          Icon(Icons.alternate_email, color: colors.onSecondaryContainer),
+          const Icon(
+            Icons.mark_email_unread_outlined,
+            color: AppColors.primary,
+            size: AppIconSize.lg,
+          ),
           const SizedBox(width: AppSpacing.md),
-          Expanded(child: Text(email, style: AppTextStyles.boxTitle(context))),
+          Expanded(
+            child: Text(
+              email,
+              style: AppTextStyles.boxTitle(
+                context,
+              )?.copyWith(color: AppColors.ink),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Green-toned box for a successful action, the counterpart of
+/// Green box for a successful action, the counterpart of
 /// [FormErrorBanner].
 class _SuccessBanner extends StatelessWidget {
   const _SuccessBanner({required this.message});
@@ -281,24 +265,24 @@ class _SuccessBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    const tone = AppColors.diningTone;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.primaryContainer,
+        color: tone.background,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle_outline, color: colors.onPrimaryContainer),
+          Icon(Icons.check_circle_outline, color: tone.foreground),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               message,
               style: AppTextStyles.body(
                 context,
-              )?.copyWith(color: colors.onPrimaryContainer),
+              )?.copyWith(color: tone.foreground),
             ),
           ),
         ],

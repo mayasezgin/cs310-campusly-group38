@@ -4,9 +4,8 @@ import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import '../../state/club_auth_provider.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
-import '../../theme/club_theme.dart';
 import '../../utils/validators.dart';
+import '../../widgets/auth_page.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
@@ -67,117 +66,53 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
   Widget build(BuildContext context) {
     final isBusy = context.select<ClubAuthProvider, bool>((a) => a.isBusy);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Home'), centerTitle: false),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.sm,
-            AppSpacing.xl,
-            AppSpacing.xl,
-          ),
-          child: Form(
-            key: _formKey,
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const ClubHero(
-                    eyebrow: 'Campusly · Account',
-                    title: 'Welcome Back',
-                    subtitle: 'For students and clubs',
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  LabeledTextField(
-                    label: 'Email',
-                    controller: _emailController,
-                    hintText: 'you@university.edu',
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.email],
-                    validator: Validators.email,
-                  ),
-                  PasswordField(
-                    label: 'Password',
-                    controller: _passwordController,
-                    textInputAction: TextInputAction.done,
-                    // Only sign-up checks the length. Here Firebase decides
-                    // whether the password is right.
-                    validator: (value) =>
-                        Validators.required(value, 'Password'),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (_errorMessage != null)
-                    FormErrorBanner(message: _errorMessage!),
-                  PrimaryButton(
-                    label: 'Log In',
-                    onPressed: _logIn,
-                    isLoading: isBusy,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text("Don't have an account?"),
-                      TextButton(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pushNamed(ClubSignUpScreen.routeName),
-                        child: const Text('Sign Up'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _InfoBox(
-                    title: 'No account needed to browse',
-                    message:
-                        'Log in as a student to post in Community, '
-                        'or as a club to publish events.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoBox extends StatelessWidget {
-  const _InfoBox({required this.title, required this.message});
-
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, color: colors.onSecondaryContainer),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
+    return AuthPage(
+      title: 'Welcome back',
+      subtitle: 'Log in with your student or club account.',
+      children: [
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: AppTextStyles.boxTitle(context)),
-                const SizedBox(height: AppSpacing.xs),
-                Text(message, style: AppTextStyles.caption(context)),
+                LabeledTextField(
+                  label: 'Email',
+                  controller: _emailController,
+                  hintText: 'you@university.edu',
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: Validators.email,
+                ),
+                PasswordField(
+                  label: 'Password',
+                  controller: _passwordController,
+                  textInputAction: TextInputAction.done,
+                  // Only sign-up checks the length. Here Firebase decides
+                  // whether the password is right.
+                  validator: (value) => Validators.required(value, 'Password'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (_errorMessage != null)
+                  FormErrorBanner(message: _errorMessage!),
+                PrimaryButton(
+                  label: 'Log In',
+                  onPressed: _logIn,
+                  isLoading: isBusy,
+                ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AuthSwitchLink(
+          question: "Don't have an account?",
+          action: 'Sign Up',
+          onPressed: () =>
+              Navigator.of(context).pushNamed(ClubSignUpScreen.routeName),
+        ),
+      ],
     );
   }
 }

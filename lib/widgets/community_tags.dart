@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/collaboration.dart';
+import '../models/collaboration_request.dart';
 import '../models/showcase.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
+import 'campusly_card.dart';
 import 'campusly_network_image.dart';
 
 /// Skills or tags as small mint chips that wrap onto new lines.
@@ -105,13 +107,77 @@ class CollaborationStatusPill extends StatelessWidget {
             AppColors.diningTone.foreground,
           );
 
+    return StatusLabel(
+      icon: icon,
+      label: label,
+      background: background,
+      foreground: foreground,
+      bordered: !collaboration.isOpen,
+    );
+  }
+}
+
+/// A join request's status: "Pending", "Accepted" or "Declined", in the
+/// same colors everywhere.
+class RequestStatusPill extends StatelessWidget {
+  const RequestStatusPill({super.key, required this.status});
+
+  final CollaborationRequestStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, icon, tone) = switch (status) {
+      CollaborationRequestStatus.pending => (
+        'Pending',
+        Icons.schedule_outlined,
+        AppColors.noticesTone,
+      ),
+      CollaborationRequestStatus.accepted => (
+        'Accepted',
+        Icons.check_circle_outline,
+        AppColors.diningTone,
+      ),
+      CollaborationRequestStatus.declined => (
+        'Declined',
+        Icons.cancel_outlined,
+        AppColors.socialTone,
+      ),
+    };
+    return StatusLabel(
+      icon: icon,
+      label: label,
+      background: tone.background,
+      foreground: tone.foreground,
+    );
+  }
+}
+
+/// A small rounded label with an icon, for statuses.
+class StatusLabel extends StatelessWidget {
+  const StatusLabel({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    this.bordered = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  /// Adds a thin line around pale labels, such as "Closed".
+  final bool bordered;
+
+  @override
+  Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: collaboration.isOpen
-            ? null
-            : Border.fromBorderSide(AppBorders.hairline),
+        border: bordered ? Border.fromBorderSide(AppBorders.hairline) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -134,6 +200,54 @@ class CollaborationStatusPill extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// How many of a collaboration's spots are filled, as text and a bar, and
+/// how many are left.
+class TeamCapacityCard extends StatelessWidget {
+  const TeamCapacityCard({super.key, required this.collaboration});
+
+  final Collaboration collaboration;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final filled = collaboration.collaboratorIds.length;
+    final max = collaboration.maxCollaborators;
+    final accepting = collaboration.isOpen && !collaboration.isFull;
+
+    return CampuslyCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$filled of $max ${max == 1 ? 'spot' : 'spots'} filled',
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          LinearProgressIndicator(
+            value: max == 0 ? 0 : (filled / max).clamp(0.0, 1.0),
+            backgroundColor: AppColors.line,
+            color: AppColors.primary,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            semanticsLabel: 'Team capacity',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            accepting
+                ? '${CollaborationStatusPill.spots(collaboration.spotsLeft)} '
+                      'available'
+                : 'Not accepting new teammates.',
+            style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
+          ),
+        ],
       ),
     );
   }

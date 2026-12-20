@@ -10,7 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
-import '../widgets/campusly_card.dart';
+import '../widgets/bottom_action_bar.dart';
 import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
 import 'community/collaboration_manage_screen.dart';
@@ -62,7 +62,10 @@ class CollaborationDetailsScreen extends StatelessWidget {
       // Below the page, never over it, and above the home indicator.
       bottomNavigationBar: project == null
           ? null
-          : _ActionBar(child: _JoinAction(project: project)),
+          : BottomActionBar(
+              maxWidth: maxContentWidth,
+              child: _JoinAction(project: project),
+            ),
     );
   }
 }
@@ -135,55 +138,8 @@ class _ProjectContent extends StatelessWidget {
         const SizedBox(height: AppSpacing.xl),
         const _SectionTitle('Team availability'),
         const SizedBox(height: AppSpacing.sm),
-        _TeamCapacity(project: project),
+        TeamCapacityCard(collaboration: project),
       ],
-    );
-  }
-}
-
-/// How many spots are filled, as text and a bar, and how many are left.
-class _TeamCapacity extends StatelessWidget {
-  const _TeamCapacity({required this.project});
-
-  final Collaboration project;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final filled = project.collaboratorIds.length;
-    final max = project.maxCollaborators;
-    final accepting = project.isOpen && !project.isFull;
-
-    return CampuslyCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$filled of $max ${max == 1 ? 'spot' : 'spots'} filled',
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.ink,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          LinearProgressIndicator(
-            value: max == 0 ? 0 : (filled / max).clamp(0.0, 1.0),
-            backgroundColor: AppColors.line,
-            color: AppColors.primary,
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            semanticsLabel: 'Team capacity',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            accepting
-                ? '${CollaborationStatusPill.spots(project.spotsLeft)} '
-                      'available'
-                : 'Not accepting new teammates.',
-            style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -198,44 +154,6 @@ class _SectionTitle extends StatelessWidget {
     return Semantics(
       header: true,
       child: Text(title, style: AppTextStyles.sectionTitle(context)),
-    );
-  }
-}
-
-/// A white bar fixed to the bottom of the screen, above the home indicator.
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: AppBorders.hairline),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page,
-            AppSpacing.md,
-            AppSpacing.page,
-            AppSpacing.md,
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: CollaborationDetailsScreen.maxContentWidth,
-              ),
-              child: child,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
