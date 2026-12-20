@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
@@ -24,9 +25,9 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(54),
+      minimumSize: const Size.fromHeight(AppSizes.primaryButton),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md + 2),
+        borderRadius: BorderRadius.circular(AppRadius.button),
       ),
       textStyle: AppTextStyles.button,
     );

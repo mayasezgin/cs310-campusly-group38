@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../state/saved_events.dart';
+import '../theme/app_colors.dart';
 import '../theme/campusly_style.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/event_poster.dart';
+import '../widgets/skeleton.dart';
 import 'event_details_screen.dart';
 
 const _green = Color(0xFF153F34);
@@ -88,113 +92,39 @@ class SavedScreen extends StatelessWidget {
               if (saved.isEmpty) ...[
                 // Saved IDs exist but data is still loading.
                 if (hasSavedIds && isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const _SavedEventsSkeleton()
                 // Saved IDs exist but the data source failed.
                 else if (hasSavedIds && loadError != null)
-                  Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: _green,
-                          size: 38,
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          loadError!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: _muted, fontSize: 14),
-                        ),
-                        if (onRetry != null) ...[
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            onPressed: onRetry,
-                            child: const Text('Try Again'),
-                          ),
-                        ],
-                      ],
-                    ),
+                  EmptyState.error(
+                    title: 'Could not load your saved events',
+                    message: loadError!,
+                    onRetry: onRetry,
                   )
-                // Nothing saved, or saved events no longer exist.
+                // Saved events that were removed or have ended.
+                else if (hasSavedIds)
+                  EmptyState(
+                    kind: EmptyStateKind.unavailable,
+                    icon: Icons.event_busy_outlined,
+                    title: 'Your saved events are no longer listed',
+                    message:
+                        'They have ended or were removed by their '
+                        'organizers. Find new events to save.',
+                    actionLabel: 'Explore Events',
+                    actionIcon: Icons.explore_outlined,
+                    onAction: onExploreEvents,
+                  )
+                // Nothing saved yet.
                 else
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 46,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCEEE0),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 74,
-                          height: 74,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: const Icon(
-                            Icons.bookmark_outline,
-                            color: _green,
-                            size: 36,
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        const Text(
-                          'Nothing saved yet',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: _green,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        const Text(
-                          'Found something interesting? Save an event '
-                          'and it will appear here.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 14,
-                            height: 1.5,
-                          ),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        FilledButton.icon(
-                          onPressed: onExploreEvents,
-                          icon: const Icon(Icons.explore_outlined),
-                          label: const Text('Explore Events'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _green,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 16,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  EmptyState(
+                    icon: Icons.bookmark_outline,
+                    tone: AppColors.socialTone,
+                    title: 'Nothing saved yet',
+                    message:
+                        'Found something interesting? Save an event and it '
+                        'will appear here.',
+                    actionLabel: 'Explore Events',
+                    actionIcon: Icons.explore_outlined,
+                    onAction: onExploreEvents,
                   ),
               ] else ...[
                 // SAVED EVENT COUNT
@@ -270,7 +200,7 @@ class _SavedEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _SavedCategoryStyle.fromCategory(event.category);
+    final palette = AppColors.eventCategory(event.category);
 
     const months = [
       'JAN',
@@ -318,46 +248,32 @@ class _SavedEventCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // CATEGORY-COLORED HEADER
-                Container(
-                  height: 104,
-                  width: double.infinity,
-                  color: palette.background,
+                // POSTER, OR THE CATEGORY ARTWORK, WITH THE DATE.
+                SizedBox(
+                  height: 120,
                   child: Stack(
+                    fit: StackFit.expand,
                     children: [
+                      EventPoster(event: event),
                       Positioned(
-                        right: 18,
-                        top: -10,
-                        child: Icon(
-                          palette.icon,
-                          size: 118,
-                          color: palette.foreground.withValues(alpha: 0.15),
-                        ),
-                      ),
-
-                      Positioned(
-                        left: 18,
-                        top: 16,
-                        child: Text(
-                          palette.label,
-                          style: TextStyle(
-                            color: palette.foreground,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+                        left: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
                           ),
-                        ),
-                      ),
-
-                      Positioned(
-                        left: 18,
-                        bottom: 15,
-                        child: Text(
-                          date,
-                          style: TextStyle(
-                            color: palette.foreground,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            date,
+                            style: TextStyle(
+                              color: palette.foreground,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -474,53 +390,46 @@ class _SavedEventCard extends StatelessWidget {
   }
 }
 
-// CATEGORY COLORS MATCH THE EVENTS DESIGN.
-class _SavedCategoryStyle {
-  const _SavedCategoryStyle({
-    required this.background,
-    required this.foreground,
-    required this.icon,
-    required this.label,
-  });
+/// Placeholders shaped like the saved event cards: a poster strip, three
+/// lines and the footer, while the events load.
+class _SavedEventsSkeleton extends StatelessWidget {
+  const _SavedEventsSkeleton();
 
-  final Color background;
-  final Color foreground;
-  final IconData icon;
-  final String label;
-
-  static _SavedCategoryStyle fromCategory(EventCategory category) {
-    switch (category) {
-      case EventCategory.academic:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFEAE3FB),
-          foreground: Color(0xFF6740A1),
-          icon: Icons.school_outlined,
-          label: 'ACADEMIC',
-        );
-
-      case EventCategory.social:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFFCE4D4),
-          foreground: Color(0xFFA34C2C),
-          icon: Icons.celebration_outlined,
-          label: 'SOCIAL',
-        );
-
-      case EventCategory.sports:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFE6F4B5),
-          foreground: Color(0xFF476B20),
-          icon: Icons.sports_basketball_outlined,
-          label: 'SPORTS',
-        );
-
-      case EventCategory.clubs:
-        return const _SavedCategoryStyle(
-          background: Color(0xFFDFEAFC),
-          foreground: Color(0xFF355DA0),
-          icon: Icons.groups_outlined,
-          label: 'CLUBS',
-        );
-    }
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    Widget card() => Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SkeletonBlock(height: 120, radius: 0),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(style: textTheme.titleMedium, widthFactor: 0.7),
+                const SizedBox(height: 13),
+                SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.5),
+                const SizedBox(height: 9),
+                SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.6),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return SkeletonPulse(
+      label: 'Loading your saved events',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [card(), const SizedBox(height: 16), card()],
+      ),
+    );
   }
 }

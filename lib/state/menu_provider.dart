@@ -54,6 +54,15 @@ class MenuProvider extends ChangeNotifier {
   /// True when loading finished without an error and no menu is published.
   bool get isEmpty => !_isLoading && !hasError && _menus.isEmpty;
 
+  /// Menus from [from] to [to] (inclusive calendar days), in real time.
+  ///
+  /// For days outside the loaded week, such as a later week picked on the
+  /// Dining calendar. It uses the same date query as the week, and does not
+  /// change [menus], so Home keeps showing today's menu. Failures arrive as
+  /// [DataException]s on the stream.
+  Stream<List<Menu>> watchRange(DateTime from, DateTime to) =>
+      _repository.watchMenus(from: from, to: to);
+
   /// Starts listening again from the current day, for example after an
   /// error.
   void retry() {

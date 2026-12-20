@@ -6,15 +6,17 @@ import '../../repositories/data_exception.dart';
 import '../../state/club_auth_provider.dart';
 import '../../state/event_provider.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
 import '../../theme/club_theme.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../utils/validators.dart';
 import '../../widgets/confirmation_dialog.dart';
-import '../../widgets/form/form_error_banner.dart';
+import '../../widgets/event_poster.dart';
+import '../../widgets/form/form_scaffold.dart';
+import '../../widgets/form/form_section.dart';
+import '../../widgets/form/image_link_field.dart';
 import '../../widgets/form/labeled_text_field.dart';
-import '../../widgets/primary_button.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Form that lets a club create a new event, or edit one of its events.
 ///
@@ -25,6 +27,10 @@ class AddEventScreen extends StatefulWidget {
   const AddEventScreen({super.key, this.event, this.now});
 
   static const routeName = '/club/add-event';
+
+  /// How long typing in the image field must pause before the poster
+  /// preview updates.
+  static const previewDelay = ImageLinkField.previewDelay;
 
   /// The event to edit. Null to create a new event.
   final Event? event;
@@ -44,6 +50,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
   final _endController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _imageUrlController = TextEditingController();
 
   DateTime? _date;
   TimeOfDay? _startTime;
@@ -74,6 +81,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
     _dateController.text = longDateLabel(_date!);
     _startController.text = timeLabel(_startTime!);
     _endController.text = timeLabel(_endTime!);
+    _imageUrlController.text = event.imageUrl ?? '';
   }
 
   @override
@@ -84,6 +92,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
     _endController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
+    _imageUrlController.dispose();
     super.dispose();
   }
 
@@ -167,11 +176,10 @@ class _AddEventScreenState extends State<AddEventScreen> {
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Please fix the highlighted fields.')),
-        );
+      messenger.showFeedback(
+        'Please fix the highlighted fields.',
+        kind: FeedbackKind.warning,
+      );
       return;
     }
 
@@ -192,6 +200,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
       category: _category!,
       organizerName: account.clubName,
       imagePathOrUrl: widget.event?.imagePathOrUrl,
+      // Null when the field is empty, which removes an existing poster.
+      imageUrl: Event.cleanImageUrl(_imageUrlController.text),
       ownerId: account.uid,
     );
 
@@ -215,9 +225,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
     if (!mounted) return;
 
     if (_isEditing) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Event updated.')));
+      messenger.showFeedback('Event updated.', kind: FeedbackKind.success);
     } else {
       await showConfirmationDialog(
         context,
@@ -233,195 +241,180 @@ class _AddEventScreenState extends State<AddEventScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isEditing ? 'Edit Event' : 'Create New Event',
-          style: AppTextStyles.sectionTitle(
-            context,
-          )?.copyWith(color: ClubPalette.primary, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: SafeArea(
-        child: Column(
+    return FormScaffold(
+      title: _isEditing ? 'Edit Event' : 'Create New Event',
+      intro: 'All fields are required unless marked optional.',
+      formKey: _formKey,
+      submitLabel: _isEditing ? 'Save Changes' : 'Publish Event',
+      onSubmit: _save,
+      isSaving: _isSaving,
+      errorMessage: _errorMessage,
+      fields: [
+        FormSection(
+          title: 'Event details',
+          first: true,
           children: [
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: Scrollbar(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      AppSpacing.sm,
-                      AppSpacing.xl,
-                      AppSpacing.lg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          _isEditing
-                              ? 'UPDATE YOUR EVENT'
-                              : 'PUBLISH TO CAMPUS',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: ClubPalette.muted,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.4,
+            LabeledTextField(
+              label: 'Event Title',
+              controller: _titleController,
+              hintText: 'Enter an event title',
+              textInputAction: TextInputAction.next,
+              validator: (value) =>
+                  Validators.length(value, 'Event title', min: 3, max: 80),
+            ),
+            FieldLabel(
+              label: 'Category',
+              child: DropdownButtonFormField<EventCategory>(
+                initialValue: _category,
+                isExpanded: true,
+                hint: const Text('Select a category'),
+                decoration: campuslyInputDecoration(context),
+                items: [
+                  for (final category in EventCategory.values)
+                    DropdownMenuItem(
+                      value: category,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 14,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: ClubPalette.category(category).background,
+                              border: Border.all(
+                                color: ClubPalette.category(
+                                  category,
+                                ).foreground,
                               ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'All fields are required.',
-                          style: AppTextStyles.caption(context),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        LabeledTextField(
-                          label: 'Event Title',
-                          controller: _titleController,
-                          hintText: 'Enter an event title',
-                          textInputAction: TextInputAction.next,
-                          validator: (value) => Validators.length(
-                            value,
-                            'Event title',
-                            min: 3,
-                            max: 80,
-                          ),
-                        ),
-                        LabeledTextField(
-                          label: 'Date',
-                          controller: _dateController,
-                          hintText: 'Select a date',
-                          readOnly: true,
-                          onTap: _pickDate,
-                          suffixIcon: const Icon(Icons.calendar_today_outlined),
-                          validator: _validateDate,
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: LabeledTextField(
-                                label: 'Start Time',
-                                controller: _startController,
-                                hintText: 'Start',
-                                readOnly: true,
-                                onTap: () => _pickTime(isStart: true),
-                                suffixIcon: const Icon(Icons.schedule),
-                                validator: _validateStart,
-                              ),
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: LabeledTextField(
-                                label: 'End Time',
-                                controller: _endController,
-                                hintText: 'End',
-                                readOnly: true,
-                                onTap: () => _pickTime(isStart: false),
-                                suffixIcon: const Icon(Icons.schedule),
-                                validator: _validateEnd,
-                              ),
-                            ),
-                          ],
-                        ),
-                        LabeledTextField(
-                          label: 'Location',
-                          controller: _locationController,
-                          hintText: 'e.g. Innovation Lab · Room 204',
-                          textInputAction: TextInputAction.next,
-                          suffixIcon: const Icon(Icons.location_on_outlined),
-                          validator: (value) => Validators.length(
-                            value,
-                            'Location',
-                            min: 3,
-                            max: 120,
                           ),
-                        ),
-                        FieldLabel(
-                          label: 'Category',
-                          child: DropdownButtonFormField<EventCategory>(
-                            initialValue: _category,
-                            isExpanded: true,
-                            hint: const Text('Select a category'),
-                            decoration: campuslyInputDecoration(context),
-                            items: [
-                              for (final category in EventCategory.values)
-                                DropdownMenuItem(
-                                  value: category,
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 14,
-                                        height: 14,
-                                        decoration: BoxDecoration(
-                                          color: ClubPalette.category(
-                                            category,
-                                          ).background,
-                                          border: Border.all(
-                                            color: ClubPalette.category(
-                                              category,
-                                            ).foreground,
-                                          ),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppSpacing.sm),
-                                      Text(categoryLabel(category)),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                            onChanged: (value) =>
-                                setState(() => _category = value),
-                            validator: (value) =>
-                                value == null ? 'Category is required.' : null,
-                          ),
-                        ),
-                        LabeledTextField(
-                          label: 'Description',
-                          controller: _descriptionController,
-                          hintText:
-                              'Describe your event, what students will do, '
-                              'and what to bring.',
-                          maxLines: 4,
-                          keyboardType: TextInputType.multiline,
-                          validator: (value) => Validators.length(
-                            value,
-                            'Description',
-                            min: 10,
-                            max: 500,
-                          ),
-                        ),
-                      ],
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(child: Text(categoryLabel(category))),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+                onChanged: (value) => setState(() => _category = value),
+                validator: (value) =>
+                    value == null ? 'Category is required.' : null,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.sm,
-                AppSpacing.xl,
-                AppSpacing.lg,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_errorMessage != null)
-                    FormErrorBanner(message: _errorMessage!),
-                  PrimaryButton(
-                    label: _isEditing ? 'Save Changes' : 'Publish Event',
-                    onPressed: _save,
-                    isLoading: _isSaving,
-                  ),
-                ],
-              ),
+            LabeledTextField(
+              label: 'Description',
+              controller: _descriptionController,
+              hintText:
+                  'Describe your event, what students will do, '
+                  'and what to bring.',
+              // Starts compact and grows with the text.
+              minLines: 3,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+              validator: (value) =>
+                  Validators.length(value, 'Description', min: 10, max: 500),
             ),
           ],
         ),
-      ),
+        FormSection(
+          title: 'Date and place',
+          children: [
+            LabeledTextField(
+              label: 'Date',
+              controller: _dateController,
+              hintText: 'Select a date',
+              readOnly: true,
+              onTap: _pickDate,
+              suffixIcon: const Icon(Icons.calendar_today_outlined),
+              validator: _validateDate,
+            ),
+            _SideBySide(
+              first: LabeledTextField(
+                label: 'Start Time',
+                controller: _startController,
+                hintText: 'Start',
+                readOnly: true,
+                onTap: () => _pickTime(isStart: true),
+                suffixIcon: const Icon(Icons.schedule),
+                validator: _validateStart,
+              ),
+              second: LabeledTextField(
+                label: 'End Time',
+                controller: _endController,
+                hintText: 'End',
+                readOnly: true,
+                onTap: () => _pickTime(isStart: false),
+                suffixIcon: const Icon(Icons.schedule),
+                validator: _validateEnd,
+              ),
+            ),
+            LabeledTextField(
+              label: 'Location',
+              controller: _locationController,
+              hintText: 'e.g. Innovation Lab · Room 204',
+              textInputAction: TextInputAction.next,
+              suffixIcon: const Icon(Icons.location_on_outlined),
+              validator: (value) =>
+                  Validators.length(value, 'Location', min: 3, max: 120),
+            ),
+          ],
+        ),
+        FormSection(
+          title: 'Poster',
+          children: [
+            ImageLinkField(
+              controller: _imageUrlController,
+              label: 'Poster Image URL (optional)',
+              validator: Event.imageUrlProblem,
+              fallback: EventCategoryArtwork(
+                category: _category ?? EventCategory.clubs,
+                showLabel: false,
+              ),
+              previewLabel: 'Poster preview',
+              emptyMessage:
+                  'Without an image, students see the category artwork.',
+              loadedMessage: 'Students see this poster on the event.',
+              brokenMessage:
+                  'Check the link. Until it works, students see the '
+                  'category artwork.',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Two fields side by side, or one under the other when the screen is
+/// narrow or the text is large, so neither is squeezed.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  /// The least room each field needs, in unscaled points.
+  static const _minFieldWidth = 140.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final each = (constraints.maxWidth - AppSpacing.md) / 2;
+        if (each / scale < _minFieldWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: second),
+          ],
+        );
+      },
     );
   }
 }

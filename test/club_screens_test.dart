@@ -9,12 +9,15 @@ import 'package:campusly/screens/club/club_signup_screen.dart';
 import 'package:campusly/screens/club/verify_email_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
 import 'package:campusly/state/event_provider.dart';
+import 'package:campusly/widgets/club_event_card.dart';
+import 'package:campusly/widgets/event_poster.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_event_repository.dart';
+import 'package:campusly/widgets/skeleton.dart';
 
 const chessClub = ClubAccount(
   uid: 'uid-chess',
@@ -298,10 +301,14 @@ void main() {
           const MaterialApp(home: ClubDashboardScreen()),
         ),
       );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // Placeholder cards shaped like the events, instead of a spinner.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ClubEventCardSkeleton), findsNWidgets(3));
+      expect(find.bySemanticsLabel('Loading your events'), findsOneWidget);
 
       await tester.pumpAndSettle();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ClubEventCardSkeleton), findsNothing);
+      expect(find.byType(SkeletonPulse), findsNothing);
       expect(find.text('Chess Tournament'), findsOneWidget);
     });
 
@@ -325,6 +332,29 @@ void main() {
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
       expect(find.text('Chess Tournament'), findsOneWidget);
+    });
+
+    testWidgets('event cards and the event sheet show the poster', (
+      tester,
+    ) async {
+      const poster = 'https://images.example.com/posters/chess.png';
+      await openDashboard(
+        tester,
+        FakeEventRepository([clubEvent().copyWith(imageUrl: poster)]),
+      );
+
+      final card = find.byType(ClubEventCard);
+      final thumbnail = find.descendant(
+        of: card,
+        matching: find.byType(EventPoster),
+      );
+      expect(thumbnail, findsOneWidget);
+      expect(tester.widget<EventPoster>(thumbnail).event.imageUrl, poster);
+
+      await tester.tap(find.text('Chess Tournament'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventPoster), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Add Event button opens the form', (tester) async {
@@ -509,6 +539,211 @@ void main() {
       expect(find.text('No internet connection.'), findsOneWidget);
       expect(find.text('Event Created'), findsNothing);
       expect(find.byType(AddEventScreen), findsOneWidget);
+    });
+  });
+
+  group('Event poster image URL', () {
+    const poster = 'https://images.example.com/posters/chess.png';
+    const posterField = 'Poster Image URL (optional)';
+    final preview = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.label == 'Poster preview',
+    );
+    final now = DateTime(2026, 11, 12, 9);
+
+    Future<void> openForm(
+      WidgetTester tester,
+      FakeEventRepository events, {
+      Event? event,
+    }) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        withAuth(
+          FakeAuthService(signedIn: chessClub),
+          events: events,
+          MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        AddEventScreen(event: event, now: () => now),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enterPoster(WidgetTester tester, String url) async {
+      await tester.ensureVisible(field(posterField));
+      await tester.enterText(field(posterField), url);
+      // The preview follows the field after a short pause.
+      await tester.pump(AddEventScreen.previewDelay);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Event posterEvent() => clubEvent().copyWith(imageUrl: poster);
+
+    testWidgets('the field is optional and says so', (tester) async {
+      await openForm(tester, FakeEventRepository());
+
+      expect(find.text(posterField), findsOneWidget);
+      expect(
+        find.text('All fields are required unless marked optional.'),
+        findsOneWidget,
+      );
+      expect(preview, findsNothing);
+    });
+
+    testWidgets('creating an event saves its poster address', (tester) async {
+      final events = FakeEventRepository();
+      await openForm(tester, events);
+      await tester.enterText(field('Event Title'), 'Tree Planting Day');
+      await tester.tap(field('Date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      for (final label in ['Start Time', 'End Time']) {
+        await tester.tap(field(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(field('Location'), 'North Lawn');
+      final dropdown = find.byType(DropdownButtonFormField<EventCategory>);
+      await tester.ensureVisible(dropdown);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Social').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        field('Description'),
+        'Help us plant trees around campus.',
+      );
+      await enterPoster(tester, '  $poster ');
+      await submit(tester, 'Publish Event');
+
+      expect(find.text('Event Created'), findsOneWidget);
+      final created = (await events.watchEvents().first).single;
+      expect(created.imageUrl, poster);
+    });
+
+    testWidgets('rejects an address that is not https', (tester) async {
+      final events = FakeEventRepository([clubEvent()]);
+      await openForm(tester, events, event: clubEvent());
+
+      for (final bad in [
+        'http://images.example.com/a.png',
+        'images.example.com/a.png',
+        'https://images.example.com/my poster.png',
+      ]) {
+        await enterPoster(tester, bad);
+        expect(preview, findsNothing, reason: bad);
+        await submit(tester, 'Save Changes');
+        expect(
+          find.text('Image URL must be a web address starting with https://.'),
+          findsOneWidget,
+          reason: bad,
+        );
+      }
+      await enterPoster(tester, 'https://example.com/${'a' * 2029}');
+      await submit(tester, 'Save Changes');
+      expect(
+        find.text('Image URL must be at most 2048 characters.'),
+        findsOneWidget,
+      );
+      expect((await events.getEvent('chess-1'))!.imageUrl, isNull);
+    });
+
+    testWidgets('editing shows the poster and can replace it', (tester) async {
+      final events = FakeEventRepository([posterEvent()]);
+      await openForm(tester, events, event: posterEvent());
+
+      expect(find.widgetWithText(TextFormField, poster), findsOneWidget);
+      expect(preview, findsOneWidget);
+
+      const replacement = 'https://cdn.example.org/new-poster.jpg';
+      await enterPoster(tester, replacement);
+      await submit(tester, 'Save Changes');
+
+      expect((await events.getEvent('chess-1'))!.imageUrl, replacement);
+    });
+
+    testWidgets('Remove image clears the poster on save', (tester) async {
+      final events = FakeEventRepository([
+        posterEvent().copyWith(imagePathOrUrl: 'assets/old.png'),
+      ]);
+      await openForm(
+        tester,
+        events,
+        event: (await events.getEvent('chess-1'))!,
+      );
+
+      await tester.ensureVisible(find.text('Remove image'));
+      await tester.tap(find.text('Remove image'));
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(find.widgetWithText(TextFormField, poster), findsNothing);
+      await submit(tester, 'Save Changes');
+
+      final saved = (await events.getEvent('chess-1'))!;
+      expect(saved.imageUrl, isNull);
+      // The older image field is kept as it was.
+      expect(saved.imagePathOrUrl, 'assets/old.png');
+    });
+
+    testWidgets('the clear button empties the field', (tester) async {
+      final events = FakeEventRepository([posterEvent()]);
+      await openForm(tester, events, event: posterEvent());
+
+      await tester.ensureVisible(find.byTooltip('Clear image URL'));
+      await tester.tap(find.byTooltip('Clear image URL'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Clear image URL'), findsNothing);
+      await submit(tester, 'Save Changes');
+
+      expect((await events.getEvent('chess-1'))!.imageUrl, isNull);
+    });
+
+    testWidgets('the preview shows loading, then a broken link message', (
+      tester,
+    ) async {
+      final events = FakeEventRepository([clubEvent()]);
+      await openForm(tester, events, event: clubEvent());
+
+      await tester.ensureVisible(field(posterField));
+      await tester.enterText(field(posterField), poster);
+      await tester.pump();
+      // No preview until typing pauses.
+      expect(find.text('Loading preview...'), findsNothing);
+      await tester.pump(AddEventScreen.previewDelay);
+      expect(find.text('Loading preview...'), findsOneWidget);
+
+      // Images cannot load in widget tests, like a broken link.
+      await tester.pumpAndSettle();
+      expect(find.text('Image did not load'), findsOneWidget);
+      // Replace and Remove stay available on a broken link.
+      expect(find.text('Replace image'), findsOneWidget);
+      expect(find.text('Remove image'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // A broken image does not stop the event from saving.
+      await submit(tester, 'Save Changes');
+      expect((await events.getEvent('chess-1'))!.imageUrl, poster);
     });
   });
 

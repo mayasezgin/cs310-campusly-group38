@@ -5,19 +5,27 @@ import '../../models/event.dart';
 import '../../repositories/data_exception.dart';
 import '../../state/club_auth_provider.dart';
 import '../../state/event_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/club_theme.dart';
 import '../../utils/date_labels.dart';
 import '../../utils/event_category_labels.dart';
 import '../../widgets/club_event_card.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/event_poster.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/skeleton.dart';
 import 'add_event_screen.dart';
+import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Dashboard for a logged-in club: shows the club's own events from
 /// Firestore and lets the club add, edit and delete events or log out.
 ///
 /// Shown through the club auth gate, so it is only reachable when signed in.
+/// It opens from the Profile tab, and its back button returns there with the
+/// club still signed in, so the club keeps the five tabs without logging out.
 /// The events come from [EventProvider], filtered by the club's Firebase UID,
 /// so a change made anywhere in the app shows up here by itself.
 class ClubDashboardScreen extends StatefulWidget {
@@ -41,53 +49,31 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
   }
 
   Future<void> _deleteEvent(Event event) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete event?'),
-        content: Text(
+    final confirmed = await confirmAction(
+      context,
+      title: 'Delete event?',
+      message:
           '"${event.title}" will be removed for all students. '
           'This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    String message;
     try {
       await context.read<EventProvider>().deleteEvent(event.id);
-      message = 'Event deleted.';
+      messenger.showFeedback('Event deleted.', kind: FeedbackKind.success);
     } on DataException catch (e) {
-      message = e.message;
+      messenger.showFeedback(e.message, kind: FeedbackKind.error);
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _logOut() async {
     final messenger = ScaffoldMessenger.of(context);
     // The auth gate replaces this screen with Club Login after logout.
     await context.read<ClubAuthProvider>().signOut();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('You have been logged out.')),
-      );
+    messenger.showFeedback('You have been logged out.');
   }
 
   void _showEvent(Event event) {
@@ -127,7 +113,11 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
     final upcoming = events.where((e) => e.endAt.isAfter(now)).length;
 
     return Scaffold(
+      // The standard back button, shown whenever there is a page below,
+      // such as Profile.
+      appBar: AppBar(title: const Text('Club Dashboard')),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
@@ -136,7 +126,8 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.xl,
-                      AppSpacing.xl,
+                      // The app bar already spaces the hero from the top.
+                      AppSpacing.sm,
                       AppSpacing.xl,
                       0,
                     ),
@@ -157,6 +148,25 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                                       label: 'upcoming',
                                     ),
                                   ],
+                                )
+                              : provider.isLoading
+                              // Where the two numbers will show.
+                              ? SkeletonPulse(
+                                  label: 'Loading event counts',
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    children: [
+                                      for (final width in [104.0, 104.0])
+                                        SkeletonBlock(
+                                          width: width,
+                                          height: 30,
+                                          radius: 20,
+                                          color: ClubPalette.accent.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 )
                               : null,
                         ),
@@ -181,22 +191,33 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                     ),
                   ),
                   if (provider.isLoading)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: CircularProgressIndicator()),
+                    const _ListPadding(
+                      child: SkeletonList(
+                        label: 'Loading your events',
+                        count: 3,
+                        spacing: 0,
+                        builder: _eventSkeleton,
+                      ),
                     )
                   else if (provider.hasError)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _ErrorState(
+                    _ListPadding(
+                      child: EmptyState.error(
+                        title: 'Could not load your events',
                         message: provider.errorMessage!,
                         onRetry: provider.retry,
                       ),
                     )
                   else if (events.isEmpty)
-                    const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _EmptyState(),
+                    // Create Your First Event, below, adds one.
+                    const _ListPadding(
+                      child: EmptyState(
+                        icon: Icons.event_note_outlined,
+                        tone: AppColors.academicTone,
+                        title: 'No events yet',
+                        message:
+                            'Your club has not published any events. Create '
+                            'your first event to reach students on campus.',
+                      ),
                     )
                   else
                     SliverPadding(
@@ -211,29 +232,8 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.sm,
-                AppSpacing.xl,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                children: [
-                  PrimaryButton(
-                    label: isLoaded && events.isEmpty
-                        ? 'Create Your First Event'
-                        : 'Add Event',
-                    icon: Icons.add,
-                    onPressed: _openForm,
-                  ),
-                  TextButton.icon(
-                    onPressed: _logOut,
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Log Out'),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.lg),
                   ),
                 ],
               ),
@@ -241,35 +241,52 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
           ],
         ),
       ),
+      // In the bottom bar slot, so snack bars show above the buttons.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.sm,
+            AppSpacing.xl,
+            AppSpacing.sm,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PrimaryButton(
+                label: isLoaded && events.isEmpty
+                    ? 'Create Your First Event'
+                    : 'Add Event',
+                icon: Icons.add,
+                onPressed: _openForm,
+              ),
+              TextButton.icon(
+                onPressed: _logOut,
+                icon: const Icon(Icons.logout),
+                label: const Text('Log Out'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+Widget _eventSkeleton(BuildContext context) => const ClubEventCardSkeleton();
+
+/// A box in the page's side margins, as a sliver.
+class _ListPadding extends StatelessWidget {
+  const _ListPadding({required this.child});
+
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.event_note_outlined, size: 64, color: colors.primary),
-          const SizedBox(height: AppSpacing.lg),
-          Text('No events yet', style: AppTextStyles.cardTitle(context)),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your club has not published any events. '
-            'Create your first event to reach students on campus.',
-            style: AppTextStyles.body(context),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+    sliver: SliverToBoxAdapter(child: child),
+  );
 }
 
 /// A number with a label on the hero, such as "3 published".
@@ -308,45 +325,6 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.cloud_off_outlined, size: 64, color: colors.error),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Could not load your events',
-            style: AppTextStyles.cardTitle(context),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            message,
-            style: AppTextStyles.body(context),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Try Again'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _EventPreviewSheet extends StatelessWidget {
   const _EventPreviewSheet({
     required this.event,
@@ -372,6 +350,14 @@ class _EventPreviewSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox(
+              height: 140,
+              child: EventPoster(
+                event: event,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text(event.title, style: AppTextStyles.sectionTitle(context)),
             const SizedBox(height: AppSpacing.md),
             ListTile(

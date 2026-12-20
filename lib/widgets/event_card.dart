@@ -1,14 +1,13 @@
-
 import 'package:flutter/material.dart';
+
 import '../models/event.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
 
 // A reusable category-based event card.
 class EventCard extends StatelessWidget {
-  const EventCard({
-    super.key,
-    required this.event,
-    this.onTap,
-  });
+  const EventCard({super.key, required this.event, this.onTap});
 
   final Event event;
   final VoidCallback? onTap;
@@ -16,12 +15,23 @@ class EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = _EventCategoryStyle.fromCategory(event.category);
+    final textTheme = Theme.of(context).textTheme;
 
     final day = event.startAt.day.toString().padLeft(2, '0');
 
     const months = [
-      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
     ];
 
     final month = months[event.startAt.month - 1];
@@ -33,9 +43,9 @@ class EventCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -47,9 +57,7 @@ class EventCard extends StatelessWidget {
             Container(
               height: 110,
               width: double.infinity,
-              decoration: BoxDecoration(
-                color: style.backgroundColor,
-              ),
+              decoration: BoxDecoration(color: style.backgroundColor),
               child: Stack(
                 children: [
                   Positioned(
@@ -58,9 +66,7 @@ class EventCard extends StatelessWidget {
                     child: Icon(
                       style.icon,
                       size: 125,
-                      color: style.foregroundColor.withValues(
-                        alpha: 0.16,
-                      ),
+                      color: style.foregroundColor.withValues(alpha: 0.16),
                     ),
                   ),
                   Positioned(
@@ -68,9 +74,8 @@ class EventCard extends StatelessWidget {
                     top: 18,
                     child: Text(
                       style.label,
-                      style: TextStyle(
+                      style: textTheme.labelSmall?.copyWith(
                         color: style.foregroundColor,
-                        fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.3,
                       ),
@@ -81,7 +86,7 @@ class EventCard extends StatelessWidget {
                     bottom: 17,
                     child: Text(
                       '$day $month',
-                      style: TextStyle(
+                      style: textTheme.titleLarge?.copyWith(
                         color: style.foregroundColor,
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
@@ -94,7 +99,7 @@ class EventCard extends StatelessWidget {
 
             // Event details from the actual Event object.
             Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -102,58 +107,58 @@ class EventCard extends StatelessWidget {
                     event.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: textTheme.titleMedium?.copyWith(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF153F34),
+                      color: AppColors.primary,
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
 
                   Row(
                     children: [
                       const Icon(
                         Icons.schedule_outlined,
-                        size: 17,
-                        color: Color(0xFF64756B),
+                        size: AppIconSize.xs,
+                        color: AppColors.muted,
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: AppSpacing.sm),
                       Text(
                         time,
-                        style: const TextStyle(
+                        style: textTheme.bodySmall?.copyWith(
                           fontSize: 13,
-                          color: Color(0xFF64756B),
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
 
                   Row(
                     children: [
                       const Icon(
                         Icons.location_on_outlined,
-                        size: 17,
-                        color: Color(0xFF64756B),
+                        size: AppIconSize.xs,
+                        color: AppColors.muted,
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           event.location,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: textTheme.bodySmall?.copyWith(
                             fontSize: 13,
-                            color: Color(0xFF64756B),
+                            color: AppColors.muted,
                           ),
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
 
                   Row(
                     children: [
@@ -162,16 +167,16 @@ class EventCard extends StatelessWidget {
                           'By ${event.organizerName}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF7C8B80),
+                          style: textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.muted,
                           ),
                         ),
                       ),
                       const Icon(
                         Icons.arrow_outward,
-                        size: 18,
-                        color: Color(0xFF153F34),
+                        size: AppIconSize.sm,
+                        color: AppColors.primary,
                       ),
                     ],
                   ),
@@ -185,7 +190,8 @@ class EventCard extends StatelessWidget {
   }
 }
 
-// Centralizes the appearance of the four event categories.
+// Icon and label of each event category; the colors come from
+// AppColors.eventCategory, shared with every other event view.
 class _EventCategoryStyle {
   const _EventCategoryStyle({
     required this.backgroundColor,
@@ -200,38 +206,18 @@ class _EventCategoryStyle {
   final String label;
 
   static _EventCategoryStyle fromCategory(EventCategory category) {
-    switch (category) {
-      case EventCategory.academic:
-        return const _EventCategoryStyle(
-          backgroundColor: Color(0xFFEAE3FB),
-          foregroundColor: Color(0xFF6740A1),
-          icon: Icons.school_outlined,
-          label: 'ACADEMIC',
-        );
-
-      case EventCategory.social:
-        return const _EventCategoryStyle(
-          backgroundColor: Color(0xFFFCE4D4),
-          foregroundColor: Color(0xFFA34C2C),
-          icon: Icons.celebration_outlined,
-          label: 'SOCIAL',
-        );
-
-      case EventCategory.sports:
-        return const _EventCategoryStyle(
-          backgroundColor: Color(0xFFE6F4B5),
-          foregroundColor: Color(0xFF476B20),
-          icon: Icons.sports_basketball_outlined,
-          label: 'SPORTS',
-        );
-
-      case EventCategory.clubs:
-        return const _EventCategoryStyle(
-          backgroundColor: Color(0xFFDFEAFC),
-          foregroundColor: Color(0xFF355DA0),
-          icon: Icons.groups_outlined,
-          label: 'CLUBS',
-        );
-    }
+    final tone = AppColors.eventCategory(category);
+    final (icon, label) = switch (category) {
+      EventCategory.academic => (Icons.school_outlined, 'ACADEMIC'),
+      EventCategory.social => (Icons.celebration_outlined, 'SOCIAL'),
+      EventCategory.sports => (Icons.sports_basketball_outlined, 'SPORTS'),
+      EventCategory.clubs => (Icons.groups_outlined, 'CLUBS'),
+    };
+    return _EventCategoryStyle(
+      backgroundColor: tone.background,
+      foregroundColor: tone.foreground,
+      icon: icon,
+      label: label,
+    );
   }
 }

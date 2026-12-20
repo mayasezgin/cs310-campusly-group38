@@ -18,6 +18,7 @@ class Event {
     required this.category,
     required this.organizerName,
     this.imagePathOrUrl,
+    this.imageUrl,
     this.ownerId,
     this.createdAt,
     this.updatedAt,
@@ -44,6 +45,7 @@ class Event {
       category: _readCategory(map),
       organizerName: _readText(map, 'organizerName'),
       imagePathOrUrl: _readOptionalText(map, 'imagePathOrUrl'),
+      imageUrl: _readImageUrl(map),
       ownerId: _readText(map, 'ownerId'),
       createdAt: _readOptionalDate(map, 'createdAt'),
       updatedAt: _readOptionalDate(map, 'updatedAt'),
@@ -58,7 +60,17 @@ class Event {
   final String location;
   final EventCategory category;
   final String organizerName;
+
+  /// An older optional image field, kept so that documents which have it
+  /// still load and keep it when edited. The app does not show it; posters
+  /// use [imageUrl].
   final String? imagePathOrUrl;
+
+  /// The event's poster: an https address of an image, or null for none.
+  /// Documents written before posters existed have no `imageUrl` field and
+  /// read as null. Screens show the category artwork when it is null or the
+  /// image cannot be loaded.
+  final String? imageUrl;
 
   /// Firebase Authentication UID of the club that owns the event. Always set
   /// for events read from Firestore; null for local sample events.
@@ -81,10 +93,42 @@ class Event {
     'organizerName': organizerName,
     'ownerId': ownerId,
     'imagePathOrUrl': imagePathOrUrl,
+    'imageUrl': imageUrl,
     'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
     'updatedAt': updatedAt == null ? null : Timestamp.fromDate(updatedAt!),
   };
 
+  /// Longest accepted [imageUrl], the same limit as firestore.rules.
+  static const imageUrlMaxLength = 2048;
+
+  // An https address with a host and no spaces, as in firestore.rules.
+  static final _imageUrlPattern = RegExp(r'^https://[^\s/?#]+([/?#]\S*)?$');
+
+  /// Whether [url] is a valid [imageUrl].
+  static bool isValidImageUrl(String url) =>
+      url.length <= imageUrlMaxLength && _imageUrlPattern.hasMatch(url);
+
+  /// The problem with [url] as an image address, or null when it is valid
+  /// or empty (no image).
+  static String? imageUrlProblem(String? url) {
+    final cleaned = cleanImageUrl(url);
+    if (cleaned == null) return null;
+    if (cleaned.length > imageUrlMaxLength) {
+      return 'Image URL must be at most $imageUrlMaxLength characters.';
+    }
+    if (!_imageUrlPattern.hasMatch(cleaned)) {
+      return 'Image URL must be a web address starting with https://.';
+    }
+    return null;
+  }
+
+  /// [url] trimmed, or null when it is empty.
+  static String? cleanImageUrl(String? url) {
+    final trimmed = url?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Pass an empty string as [imageUrl] to remove the poster.
   Event copyWith({
     String? id,
     String? title,
@@ -95,6 +139,7 @@ class Event {
     EventCategory? category,
     String? organizerName,
     String? imagePathOrUrl,
+    String? imageUrl,
     String? ownerId,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -108,6 +153,7 @@ class Event {
     category: category ?? this.category,
     organizerName: organizerName ?? this.organizerName,
     imagePathOrUrl: imagePathOrUrl ?? this.imagePathOrUrl,
+    imageUrl: imageUrl == null ? this.imageUrl : cleanImageUrl(imageUrl),
     ownerId: ownerId ?? this.ownerId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -135,6 +181,15 @@ class Event {
       throw FormatException('Field "$field" must be a string or null.');
     }
     return value.trim().isEmpty ? null : value;
+  }
+
+  /// Reads `imageUrl` leniently: a missing, empty or invalid value is read
+  /// as no poster, so a bad image address never hides the event.
+  static String? _readImageUrl(Map<String, dynamic> map) {
+    final value = map['imageUrl'];
+    if (value is! String) return null;
+    final url = value.trim();
+    return isValidImageUrl(url) ? url : null;
   }
 
   static DateTime _readDate(Map<String, dynamic> map, String field) {

@@ -1,5 +1,8 @@
 import 'package:campusly/models/club_account.dart';
+import 'package:campusly/models/collaboration.dart';
+import 'package:campusly/models/collaboration_request.dart';
 import 'package:campusly/routes/club_routes.dart';
+import 'package:campusly/screens/collaboration_details_screen.dart';
 import 'package:campusly/screens/community/collaboration_form_screen.dart';
 import 'package:campusly/screens/community/collaboration_manage_screen.dart';
 import 'package:campusly/screens/community/community_widgets.dart';
@@ -13,6 +16,7 @@ import 'package:campusly/state/event_provider.dart';
 import 'package:campusly/state/saved_events.dart';
 import 'package:campusly/state/showcase_provider.dart';
 import 'package:campusly/theme/club_theme.dart';
+import 'package:campusly/widgets/campusly_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -386,6 +390,421 @@ void main() {
       expect(find.text('You have been logged out.'), findsOneWidget);
       expect(find.text('Log In'), findsOneWidget);
       expect(read<ClubAuthProvider>(tester).account, isNull);
+    });
+  });
+
+  group('Profile layout', () {
+    Widget profile() => ProfileScreen(onExploreEvents: () {});
+
+    ScrollableState profileScroll(WidgetTester tester) => tester.state(
+      find.descendant(
+        of: find.byType(ProfileScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+
+    testWidgets('the account card shows initials, email, role and status', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Scaffold(body: profile()));
+      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('AY'), findsOneWidget);
+      expect(find.text(studentAda.email), findsOneWidget);
+      expect(find.text('Student'), findsOneWidget);
+      expect(find.text('Verified'), findsOneWidget);
+      // Nothing left to do, so no call to action.
+      expect(find.text('Verify your email'), findsNothing);
+      expect(find.text('Complete your profile'), findsNothing);
+    });
+
+    testWidgets('Community rows show real counts and open the right tab', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Scaffold(body: profile()));
+      expect(find.text('1 project'), findsOneWidget);
+      expect(find.text('0 requests'), findsOneWidget);
+      // The pending count is also shown as a badge.
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.text('My Collaborations'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MyCommunityScreen), findsOneWidget);
+      expect(find.text('Project ada-project'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sent Requests'));
+      await tester.pumpAndSettle();
+      expect(find.text('No requests sent'), findsOneWidget);
+    });
+
+    testWidgets('an unverified student is asked to verify first', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        Scaffold(body: profile()),
+        signedIn: unverifiedStudent,
+      );
+      expect(find.text('UA'), findsOneWidget);
+      expect(find.text('Email not verified'), findsOneWidget);
+      expect(find.text('Verify your email'), findsOneWidget);
+      expect(find.text('My Projects'), findsNothing);
+      expect(find.text('Log Out'), findsOneWidget);
+    });
+
+    testWidgets('an account without a role is asked to finish it', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Scaffold(body: profile()), signedIn: legacyClub);
+      expect(find.text('Profile not finished'), findsOneWidget);
+      expect(find.text('Complete your profile'), findsOneWidget);
+      expect(find.text('Club Dashboard'), findsNothing);
+      expect(find.text('My Projects'), findsNothing);
+    });
+
+    testWidgets('a guest sees no account details', (tester) async {
+      await pumpScreen(tester, Scaffold(body: profile()), signedIn: null);
+      expect(find.text('Guest'), findsOneWidget);
+      expect(find.text('Verified'), findsNothing);
+      expect(find.text('Student'), findsNothing);
+    });
+
+    testWidgets('a student profile fits a phone without scrolling', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Scaffold(body: profile()));
+      // An iPhone 15 screen less the status bar, home indicator and tab bar.
+      tester.view.physicalSize = const Size(393 * 3, (852 - 59 - 34 - 64) * 3);
+      tester.view.devicePixelRatio = 3;
+      await tester.pumpAndSettle();
+      expect(profileScroll(tester).position.maxScrollExtent, 0);
+      expect(find.text('Log Out').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('large text scrolls instead of overflowing', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpScreen(tester, Scaffold(body: profile()));
+      expect(tester.takeException(), isNull);
+
+      // The page is taller than the screen, and scrolls to the bottom.
+      expect(profileScroll(tester).position.maxScrollExtent, greaterThan(0));
+      await tester.ensureVisible(find.text('Log Out'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log Out').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('on a tablet the profile is centered at a readable width', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Scaffold(body: profile()));
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+
+      final row = tester.getRect(
+        find.ancestor(
+          of: find.text('My Projects'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(row.width, lessThanOrEqualTo(ProfileScreen.maxContentWidth));
+      expect(row.center.dx, closeTo(640, 1));
+    });
+  });
+
+  group('My Community layout', () {
+    testWidgets('project cards show the image, skills and actions', (
+      tester,
+    ) async {
+      final withImage = showcase(
+        'ada-1',
+        tags: ['Flutter', 'Firebase'],
+      ).copyWith(imageUrl: 'https://example.com/map.png');
+      showcases = FakeShowcaseRepository([withImage]);
+      await pumpScreen(tester, const MyCommunityScreen());
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is CampuslyNetworkImage && w.url == withImage.imageUrl,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Flutter'), findsOneWidget);
+      expect(find.text('Firebase'), findsOneWidget);
+      expect(find.text('1 project'), findsOneWidget);
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Project'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Share Project'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share a Project'), findsOneWidget);
+    });
+
+    testWidgets('collaboration cards show status and team size', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        const MyCommunityScreen(initialTab: MyCommunityTab.collaborations),
+      );
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.text('0 of 2 teammates'), findsOneWidget);
+      expect(find.text('Post an Idea'), findsOneWidget);
+
+      await tester.tap(find.text('Project ada-project'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CollaborationManageScreen), findsOneWidget);
+    });
+
+    testWidgets('joined projects open their details', (tester) async {
+      collaborations = FakeCollaborationRepository(
+        collaborations: [
+          collaboration('team', collaboratorIds: [studentBerk.uid]),
+        ],
+      );
+      await pumpScreen(
+        tester,
+        const MyCommunityScreen(initialTab: MyCommunityTab.collaborations),
+        signedIn: studentBerk,
+      );
+      expect(find.text('Projects you joined'), findsOneWidget);
+      await tester.tap(find.text('Project team'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CollaborationDetailsScreen), findsOneWidget);
+    });
+
+    testWidgets('sent requests show their status and can be withdrawn', (
+      tester,
+    ) async {
+      final closed = collaboration(
+        'closed',
+        status: CollaborationStatus.closed,
+      );
+      collaborations = FakeCollaborationRepository(
+        collaborations: [adaProject, closed],
+        requests: [
+          collaborationRequest(adaProject, studentBerk),
+          collaborationRequest(
+            closed,
+            studentBerk,
+            status: CollaborationRequestStatus.declined,
+            daysAgo: 1,
+          ),
+        ],
+      );
+      await pumpScreen(
+        tester,
+        const MyCommunityScreen(initialTab: MyCommunityTab.requests),
+        signedIn: studentBerk,
+      );
+
+      expect(find.text('2 requests'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Declined'), findsOneWidget);
+      expect(find.text('"I would like to join."'), findsNWidgets(2));
+      // Only the pending request can be withdrawn.
+      expect(find.text('Withdraw'), findsOneWidget);
+
+      await tester.tap(find.text('Withdraw'));
+      await tester.pumpAndSettle();
+      expect(find.text('Withdraw request?'), findsOneWidget);
+      await tester.tap(find.text('Withdraw').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Request withdrawn.'), findsOneWidget);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('1 request'), findsOneWidget);
+    });
+  });
+
+  group('Form layout', () {
+    TextField textField(WidgetTester tester, String label) =>
+        tester.widget<TextField>(
+          find.descendant(of: field(label), matching: find.byType(TextField)),
+        );
+
+    testWidgets('keeps every showcase field and starts descriptions short', (
+      tester,
+    ) async {
+      await pumpScreen(tester, const ShowcaseFormScreen());
+      for (final label in [
+        'Project Title',
+        'Description',
+        'Tags (optional)',
+        'Project Link (optional)',
+        'Project Image URL (optional)',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      final description = textField(tester, 'Description');
+      expect(description.minLines, 3);
+      expect(description.maxLines, greaterThan(3));
+    });
+
+    testWidgets('checks the image link', (tester) async {
+      await pumpScreen(tester, const ShowcaseFormScreen());
+      await tester.enterText(
+        field('Project Image URL (optional)'),
+        'example.com/a',
+      );
+      await tester.tap(find.text('Share Project'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Links must start with http:// or https://'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('keeps every collaboration field', (tester) async {
+      await pumpScreen(tester, const CollaborationFormScreen());
+      for (final label in [
+        'Project Idea',
+        'Description',
+        'Skills Needed',
+        'Teammates Needed',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(textField(tester, 'Description').minLines, 3);
+    });
+
+    testWidgets('the submit button stays above the keyboard', (tester) async {
+      await pumpScreen(tester, const CollaborationFormScreen());
+      await tester.tap(field('Project Idea'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 2.75);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      final screenHeight = 2400 / 2.75;
+      final button = find.text('Post Collaboration');
+      expect(button.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(button).bottom,
+        lessThanOrEqualTo(screenHeight - 300),
+      );
+    });
+
+    testWidgets('on a tablet the form is centered at a readable width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      await pumpScreen(tester, const ShowcaseFormScreen());
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+
+      final title = tester.getRect(field('Project Title'));
+      expect(title.width, lessThanOrEqualTo(640));
+      expect(title.center.dx, closeTo(640, 1));
+      expect(
+        tester.getRect(find.text('Share Project')).center.dx,
+        closeTo(640, 1),
+      );
+    });
+  });
+
+  group('Manage layout', () {
+    Future<void> pumpManage(WidgetTester tester, String id) =>
+        pumpScreen(
+          tester,
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => CollaborationManageScreen.open(context, id),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ).then((_) async {
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+        });
+
+    testWidgets('requests show the applicant, message and two clear actions', (
+      tester,
+    ) async {
+      await pumpManage(tester, adaProject.id);
+
+      expect(find.text('BD'), findsOneWidget);
+      expect(find.text('CK'), findsOneWidget);
+      expect(find.text(studentCem.name), findsOneWidget);
+      expect(find.text('I would like to join.'), findsNWidgets(2));
+      expect(find.text('Pending'), findsNWidgets(2));
+      expect(find.text('0 of 2 spots filled'), findsOneWidget);
+      expect(find.text('2 spots available'), findsOneWidget);
+
+      // Accept is filled and Decline is outlined, so they can't be mixed up.
+      for (final label in ['Accept', 'Decline']) {
+        expect(
+          find.ancestor(
+            of: find.text(label).first,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  label == 'Accept' ? w is FilledButton : w is OutlinedButton,
+            ),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets('a full project cannot accept more and says why', (
+      tester,
+    ) async {
+      final full = collaboration(
+        'full',
+        maxCollaborators: 1,
+        collaboratorIds: [studentCem.uid],
+      );
+      collaborations = FakeCollaborationRepository(
+        collaborations: [full],
+        requests: [collaborationRequest(full, studentBerk)],
+      );
+      await pumpManage(tester, full.id);
+
+      expect(find.text('Team full'), findsOneWidget);
+      expect(find.textContaining('Your project is full.'), findsOneWidget);
+      final accept = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('Accept'),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+      );
+      expect(accept.onPressed, isNull);
+    });
+
+    testWidgets('the owner edits and reopens from the app bar', (tester) async {
+      final closed = collaboration(
+        'closed',
+        status: CollaborationStatus.closed,
+      );
+      collaborations = FakeCollaborationRepository(collaborations: [closed]);
+      await pumpManage(tester, closed.id);
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('Not accepting new teammates.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reopen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Collaboration reopened.'), findsOneWidget);
+      expect(
+        read<CollaborationProvider>(
+          tester,
+        ).collaborationById(closed.id)!.isOpen,
+        isTrue,
+      );
+
+      await tester.tap(find.byTooltip('Edit project'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Collaboration'), findsOneWidget);
     });
   });
 }

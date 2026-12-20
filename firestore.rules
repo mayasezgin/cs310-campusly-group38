@@ -87,6 +87,14 @@ service cloud.firestore {
         || (isText(value, 1, 2048) && value.matches('https?://[^\\s]+'));
     }
 
+    // Null, or an https address with a host and no spaces, such as an event
+    // poster. Same check as Event.isValidImageUrl in lib/models/event.dart.
+    function isOptionalImageUrl(value) {
+      return value == null
+        || (isText(value, 1, 2048)
+          && value.matches('https://[^\\s/?#]+([/?#][^\\s]*)?'));
+    }
+
     // The data contracts below are shared with the models in lib/models/.
 
     // lib/models/user_profile.dart
@@ -106,7 +114,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'title', 'description', 'startAt', 'endAt', 'location', 'category',
-          'organizerName', 'ownerId', 'imagePathOrUrl', 'createdAt', 'updatedAt'
+          'organizerName', 'ownerId', 'imagePathOrUrl', 'imageUrl', 'createdAt',
+          'updatedAt'
         ])
         && isText(data.title, 1, 80)
         && isText(data.description, 1, 500)
@@ -120,7 +129,9 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
         && (data.get('imagePathOrUrl', null) == null
-          || isText(data.imagePathOrUrl, 1, 2048));
+          || isText(data.imagePathOrUrl, 1, 2048))
+        // Optional: events written before posters existed have no imageUrl.
+        && isOptionalImageUrl(data.get('imageUrl', null));
     }
 
     // lib/models/showcase.dart

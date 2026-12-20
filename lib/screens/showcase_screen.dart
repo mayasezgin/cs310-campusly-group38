@@ -3,13 +3,47 @@ import 'package:provider/provider.dart';
 
 import '../models/showcase.dart';
 import '../state/showcase_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/campusly_card.dart';
+import '../widgets/campusly_chip.dart';
+import '../widgets/campusly_search_field.dart';
+import '../widgets/community_list.dart';
+import '../widgets/community_tags.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'showcase_details_screen.dart';
 
+/// Student Showcase: search, skill filters and a portfolio grid of project
+/// cards with their images.
+///
+/// The Community tab shows it under its own header.
 class ShowcaseScreen extends StatefulWidget {
   const ShowcaseScreen({super.key, this.onOpenProject});
 
-  // We will connect this callback to the Project Details screen next.
+  /// Opens a project. Defaults to pushing [ShowcaseDetailsScreen].
   final ValueChanged<Showcase>? onOpenProject;
+
+  /// Narrowest card, at the default text size. Larger text needs wider
+  /// cards, so fewer fit side by side.
+  static const minCardWidth = 140.0;
+
+  /// How many cards fit side by side in [width]: two on phones, three on
+  /// small tablets and four on larger screens, but fewer when the cards
+  /// would be narrower than [minCardWidth] at the text size of [textScaler],
+  /// down to one column on small phones or with very large text.
+  static int columnsFor(double width, TextScaler textScaler) {
+    final maxColumns = width >= 900
+        ? 4
+        : width >= 600
+        ? 3
+        : 2;
+    final textScale = textScaler.scale(14) / 14;
+    const gap = AppSpacing.md;
+    final fit = ((width + gap) / (minCardWidth * textScale + gap)).floor();
+    return fit.clamp(1, maxColumns);
+  }
 
   @override
   State<ShowcaseScreen> createState() => _ShowcaseScreenState();
@@ -18,6 +52,22 @@ class ShowcaseScreen extends StatefulWidget {
 class _ShowcaseScreenState extends State<ShowcaseScreen> {
   String searchQuery = '';
   String? selectedTag;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Shows every project again, from the no results state.
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      searchQuery = '';
+      selectedTag = null;
+    });
+  }
 
   void _openProject(Showcase project) {
     if (widget.onOpenProject != null) {
@@ -32,13 +82,8 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
     );
   }
 
-  static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
-  static const muted = Color(0xFF638073);
-
   @override
   Widget build(BuildContext context) {
-    // Read real-time Showcase data from Aziz's provider.
     final provider = context.watch<ShowcaseProvider>();
     final projects = provider.showcases;
 
@@ -52,7 +97,6 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     final activeTag = tags.contains(selectedTag) ? selectedTag : null;
-
     final query = searchQuery.trim().toLowerCase();
 
     final filteredProjects = projects.where((project) {
@@ -61,427 +105,285 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
           project.description.toLowerCase().contains(query) ||
           project.authorName.toLowerCase().contains(query) ||
           project.tags.any((tag) => tag.toLowerCase().contains(query));
-
       final matchesTag = activeTag == null || project.tags.contains(activeTag);
-
       return matchesSearch && matchesTag;
     }).toList();
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
-
-    final horizontalPadding = screenWidth > 1160
-        ? (screenWidth - 1100) / 2
-        : 20.0;
+    final gutter = AppSpacing.pageGutter(MediaQuery.sizeOf(context).width);
 
     return ColoredBox(
-      color: cream,
-      child: ListView(
-        padding: EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 24,
-        ),
-        children: [
-          // PAGE HEADER
-          const Text(
-            'CREATED BY STUDENTS',
-            style: TextStyle(
-              color: muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.8,
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          const Text(
-            'Student Showcase',
-            style: TextStyle(
-              color: green,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          const Text(
-            'Discover projects, achievements, and creative '
-            'work from students across campus.',
-            style: TextStyle(color: muted, fontSize: 14, height: 1.5),
-          ),
-
-          const SizedBox(height: 26),
-
-          // SEARCH
-          TextField(
-            onChanged: (value) {
-              setState(() {
-                searchQuery = value;
-              });
-            },
-            decoration: InputDecoration(
-              hintText: 'Search projects, creators, or skills...',
-              prefixIcon: const Icon(Icons.search, color: green),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // DYNAMIC TAG FILTERS
-          if (tags.isNotEmpty) ...[
-            Wrap(
-              spacing: 9,
-              runSpacing: 9,
+      color: AppColors.background,
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(gutter, AppSpacing.md, gutter, 0),
+            sliver: SliverList.list(
               children: [
-                _ShowcaseFilterChip(
-                  label: 'All',
-                  selected: activeTag == null,
-                  onTap: () {
-                    setState(() {
-                      selectedTag = null;
-                    });
-                  },
+                CampuslySearchField(
+                  controller: _searchController,
+                  hintText: 'Search projects, creators or skills',
+                  onChanged: (value) => setState(() => searchQuery = value),
                 ),
-                for (final tag in tags)
-                  _ShowcaseFilterChip(
-                    label: tag,
-                    selected: activeTag == tag,
-                    onTap: () {
-                      setState(() {
-                        selectedTag = tag;
-                      });
-                    },
+                if (tags.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  CommunityFilterRow(
+                    chips: [
+                      CampuslyChip(
+                        label: 'All',
+                        selected: activeTag == null,
+                        tone: AppColors.diningTone,
+                        onSelected: (_) => setState(() => selectedTag = null),
+                      ),
+                      for (final tag in tags)
+                        CampuslyChip(
+                          label: tag,
+                          selected: activeTag == tag,
+                          tone: AppColors.diningTone,
+                          onSelected: (_) => setState(() => selectedTag = tag),
+                        ),
+                    ],
                   ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                if (provider.isLoading)
+                  const _PortfolioGridSkeleton()
+                else if (provider.hasError)
+                  EmptyState.error(
+                    title: 'Could not load projects',
+                    message:
+                        provider.errorMessage ??
+                        'An unexpected error occurred.',
+                    onRetry: provider.retry,
+                  )
+                else if (projects.isEmpty)
+                  // Share Project, in the Community header, adds one.
+                  const EmptyState(
+                    icon: Icons.lightbulb_outline,
+                    tone: AppColors.noticesTone,
+                    title: 'No student projects yet',
+                    message:
+                        'Student projects will appear here when they are '
+                        'published.',
+                  )
+                else if (filteredProjects.isEmpty)
+                  EmptyState.noResults(
+                    title: 'No matching projects',
+                    message: 'Try another search or skill.',
+                    onClear: _clearFilters,
+                  )
+                else ...[
+                  CommunityCount(count: filteredProjects.length),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
               ],
             ),
-            const SizedBox(height: 12),
-          ],
-
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Explore student work',
-                  style: TextStyle(
-                    color: green,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (!provider.isLoading && !provider.hasError)
-                Text(
-                  '${filteredProjects.length} '
-                  '${filteredProjects.length == 1 ? 'project' : 'projects'}',
-                  style: const TextStyle(color: muted, fontSize: 12),
-                ),
-            ],
           ),
-
-          const SizedBox(height: 16),
-
-          // REAL FIREBASE LOADING STATE
-          if (provider.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          // FIREBASE ERROR AND RETRY STATE
-          else if (provider.hasError)
-            _ShowcaseMessage(
-              icon: Icons.error_outline,
-              title: 'Could not load projects',
-              description:
-                  provider.errorMessage ?? 'An unexpected error occurred.',
-              onRetry: provider.retry,
-            )
-          // EMPTY STATE OR NO SEARCH MATCHES
-          else if (filteredProjects.isEmpty)
-            _ShowcaseMessage(
-              icon: Icons.folder_open_outlined,
-              title: projects.isEmpty
-                  ? 'No student projects yet'
-                  : 'No matching projects',
-              description: projects.isEmpty
-                  ? 'Student projects will appear here '
-                        'when they are published.'
-                  : 'Try another search or tag.',
-            )
-          // RESPONSIVE REAL PROJECT CARDS
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const gap = 16.0;
-                final twoColumns = constraints.maxWidth >= 700;
-
-                final cardWidth = twoColumns
-                    ? (constraints.maxWidth - gap) / 2
-                    : constraints.maxWidth;
-
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final project in filteredProjects)
-                      SizedBox(
-                        width: cardWidth,
-                        child: _ShowcaseProjectCard(
-                          project: project,
-                          onTap: () => _openProject(project),
-                        ),
-                      ),
-                  ],
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xl),
+            sliver: CommunityCardSliver(
+              columnCount: (context, width) => ShowcaseScreen.columnsFor(
+                width,
+                MediaQuery.textScalerOf(context),
+              ),
+              // Empty while loading or with an error or no matches.
+              itemCount: provider.isLoading || provider.hasError
+                  ? 0
+                  : filteredProjects.length,
+              itemBuilder: (context, index) {
+                final project = filteredProjects[index];
+                return _PortfolioCard(
+                  project: project,
+                  onTap: () => _openProject(project),
                 );
               },
             ),
-
-          const SizedBox(height: 30),
+          ),
         ],
       ),
     );
   }
 }
 
-// TAG FILTER
-class _ShowcaseFilterChip extends StatelessWidget {
-  const _ShowcaseFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+/// A project in the portfolio grid: its image (or a light bulb tile) across
+/// the top at 16:10, then the title, two lines of description, up to two
+/// skills and the creator.
+class _PortfolioCard extends StatelessWidget {
+  const _PortfolioCard({required this.project, required this.onTap});
 
-  final String label;
-  final bool selected;
+  final Showcase project;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      selectedColor: const Color(0xFF153F34),
-      backgroundColor: const Color(0xFFDCEEE0),
-      side: BorderSide.none,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : const Color(0xFF153F34),
-        fontWeight: FontWeight.w700,
+    final textTheme = Theme.of(context).textTheme;
+
+    return CampuslyCard(
+      onTap: onTap,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Cards in a row are equally tall, so the creators line up at the
+        // bottom.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The card's rounded corners clip the image.
+              AspectRatio(
+                aspectRatio: ProjectImage.aspectRatio,
+                child: ProjectImage(project: project),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      project.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    if (project.tags.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      SkillChips(
+                        labels: project.tags,
+                        maxShown: 2,
+                        singleLine: true,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.person_outline,
+                  size: AppIconSize.xs,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    project.authorName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
+                if (project.projectUrl != null)
+                  const Icon(
+                    Icons.link,
+                    size: AppIconSize.xs,
+                    color: AppColors.muted,
+                    semanticLabel: 'Has a project link',
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// REUSABLE PROJECT CARD
-class _ShowcaseProjectCard extends StatelessWidget {
-  const _ShowcaseProjectCard({required this.project, this.onTap});
-
-  final Showcase project;
-  final VoidCallback? onTap;
+/// Two rows of placeholder cards in the portfolio grid's columns, shaped
+/// like [_PortfolioCard], while the projects load.
+class _PortfolioGridSkeleton extends StatelessWidget {
+  const _PortfolioGridSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // CATEGORY-NEUTRAL PROJECT HEADER
-            Container(
-              height: 110,
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              color: const Color(0xFFEAE3FB),
-              child: Stack(
-                children: [
-                  const Positioned(
-                    right: 0,
-                    top: -10,
-                    child: Icon(
-                      Icons.lightbulb_outline,
-                      size: 98,
-                      color: Color(0x336740A1),
-                    ),
-                  ),
-                  const Align(
-                    alignment: Alignment.topLeft,
-                    child: Text(
-                      'STUDENT PROJECT',
-                      style: TextStyle(
-                        color: Color(0xFF6740A1),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    project.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF153F34),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  Text(
-                    project.description,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF638073),
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // TAGS FROM THE ACTUAL FIRESTORE MODEL
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final tag in project.tags.take(5))
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F2EE),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            tag,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF153F34),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.person_outline,
-                        size: 17,
-                        color: Color(0xFF638073),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          project.authorName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF638073),
-                          ),
-                        ),
-                      ),
-                      if (project.projectUrl != null)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 8),
-                          child: Icon(
-                            Icons.link,
-                            size: 18,
-                            color: Color(0xFF638073),
-                          ),
-                        ),
-                      if (onTap != null)
-                        const Icon(
-                          Icons.arrow_outward,
-                          size: 19,
-                          color: Color(0xFF153F34),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return SkeletonPulse(
+      label: 'Loading student projects',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = ShowcaseScreen.columnsFor(
+            constraints.maxWidth,
+            MediaQuery.textScalerOf(context),
+          );
+          Widget row() => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var column = 0; column < columns; column++) ...[
+                if (column > 0) const SizedBox(width: AppSpacing.md),
+                const Expanded(child: _PortfolioCardSkeleton()),
+              ],
+            ],
+          );
+          return Column(
+            children: [
+              row(),
+              const SizedBox(height: AppSpacing.md),
+              row(),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-// EMPTY AND ERROR STATES
-class _ShowcaseMessage extends StatelessWidget {
-  const _ShowcaseMessage({
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.onRetry,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback? onRetry;
+class _PortfolioCardSkeleton extends StatelessWidget {
+  const _PortfolioCardSkeleton();
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(36),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.surface,
+        border: Border.fromBorderSide(AppBorders.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 38, color: const Color(0xFF153F34)),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF153F34),
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
+          const AspectRatio(
+            aspectRatio: ProjectImage.aspectRatio,
+            child: SkeletonBlock(radius: 0),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(style: textTheme.titleSmall, widthFactor: 0.8),
+                const SizedBox(height: AppSpacing.xs),
+                SkeletonLine(style: textTheme.bodySmall),
+                SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.6),
+                const SizedBox(height: AppSpacing.md),
+                SkeletonLine(style: textTheme.labelMedium, widthFactor: 0.5),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF638073), fontSize: 13),
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Try Again')),
-          ],
         ],
       ),
     );

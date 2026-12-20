@@ -3,11 +3,26 @@ import 'package:provider/provider.dart';
 
 import '../models/collaboration.dart';
 import '../state/collaboration_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/campusly_card.dart';
+import '../widgets/campusly_chip.dart';
+import '../widgets/campusly_search_field.dart';
+import '../widgets/community_list.dart';
+import '../widgets/community_tags.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'collaboration_details_screen.dart';
 
+/// Project Collaboration: search, the Open and All projects filters, and
+/// compact cards for each project.
+///
+/// The Community tab shows it under its own header.
 class CollaborationScreen extends StatefulWidget {
   const CollaborationScreen({super.key, this.onOpenCollaboration});
 
+  /// Opens a project. Defaults to pushing [CollaborationDetailsScreen].
   final ValueChanged<Collaboration>? onOpenCollaboration;
 
   @override
@@ -17,6 +32,18 @@ class CollaborationScreen extends StatefulWidget {
 class _CollaborationScreenState extends State<CollaborationScreen> {
   String searchQuery = '';
   bool onlyOpen = true;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => searchQuery = '');
+  }
 
   void _openCollaboration(Collaboration project) {
     if (widget.onOpenCollaboration != null) {
@@ -30,10 +57,6 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
       ),
     );
   }
-
-  static const green = Color(0xFF153F34);
-  static const cream = Color(0xFFF7F7F0);
-  static const muted = Color(0xFF638073);
 
   @override
   Widget build(BuildContext context) {
@@ -52,424 +75,181 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
           project.skills.any((skill) => skill.toLowerCase().contains(query));
     }).toList();
 
-    final width = MediaQuery.sizeOf(context).width;
-    final padding = width > 1160 ? (width - 1100) / 2 : 20.0;
+    final gutter = AppSpacing.pageGutter(MediaQuery.sizeOf(context).width);
 
     return ColoredBox(
-      color: cream,
-      child: ListView(
-        padding: EdgeInsets.symmetric(horizontal: padding, vertical: 24),
-        children: [
-          const Text(
-            'BUILD SOMETHING TOGETHER',
-            style: TextStyle(
-              color: muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.8,
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          const Text(
-            'Project Collaboration',
-            style: TextStyle(
-              color: green,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          const Text(
-            'Find exciting student projects, connect with '
-            'creators, and become part of a team.',
-            style: TextStyle(color: muted, fontSize: 14, height: 1.5),
-          ),
-
-          const SizedBox(height: 26),
-
-          TextField(
-            onChanged: (value) {
-              setState(() {
-                searchQuery = value;
-              });
-            },
-            decoration: InputDecoration(
-              hintText: 'Search projects or required skills...',
-              prefixIcon: const Icon(Icons.search, color: green),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              ChoiceChip(
-                label: const Text('Open opportunities'),
-                selected: onlyOpen,
-                showCheckmark: false,
-                selectedColor: green,
-                backgroundColor: const Color(0xFFDCEEE0),
-                labelStyle: TextStyle(
-                  color: onlyOpen ? Colors.white : green,
-                  fontWeight: FontWeight.w700,
+      color: AppColors.background,
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(gutter, AppSpacing.md, gutter, 0),
+            sliver: SliverList.list(
+              children: [
+                CampuslySearchField(
+                  controller: _searchController,
+                  hintText: 'Search projects, owners or skills',
+                  onChanged: (value) => setState(() => searchQuery = value),
                 ),
-                onSelected: (_) {
-                  setState(() {
-                    onlyOpen = true;
-                  });
-                },
-              ),
-              ChoiceChip(
-                label: const Text('All projects'),
-                selected: !onlyOpen,
-                showCheckmark: false,
-                selectedColor: green,
-                backgroundColor: const Color(0xFFDCEEE0),
-                labelStyle: TextStyle(
-                  color: !onlyOpen ? Colors.white : green,
-                  fontWeight: FontWeight.w700,
-                ),
-                onSelected: (_) {
-                  setState(() {
-                    onlyOpen = false;
-                  });
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 28),
-
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Find your next team',
-                  style: TextStyle(
-                    color: green,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (!provider.isLoading && !provider.hasError)
-                Text(
-                  '${filteredProjects.length} '
-                  '${filteredProjects.length == 1 ? 'project' : 'projects'}',
-                  style: const TextStyle(color: muted, fontSize: 12),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          if (provider.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (provider.hasError)
-            _CollaborationMessage(
-              icon: Icons.error_outline,
-              title: 'Could not load collaborations',
-              description: provider.errorMessage ?? 'Something went wrong.',
-              onRetry: provider.retry,
-            )
-          else if (filteredProjects.isEmpty)
-            _CollaborationMessage(
-              icon: Icons.groups_outlined,
-              title: provider.collaborations.isEmpty
-                  ? 'No collaborations yet'
-                  : onlyOpen && query.isEmpty
-                  ? 'No open opportunities'
-                  : 'No matching projects',
-              description: provider.collaborations.isEmpty
-                  ? 'New opportunities will appear here '
-                        'when students publish them.'
-                  : 'Try another search or browse all projects.',
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const gap = 16.0;
-                final twoColumns = constraints.maxWidth >= 700;
-
-                final cardWidth = twoColumns
-                    ? (constraints.maxWidth - gap) / 2
-                    : constraints.maxWidth;
-
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final project in filteredProjects)
-                      SizedBox(
-                        width: cardWidth,
-                        child: _CollaborationCard(
-                          project: project,
-                          onTap: () => _openCollaboration(project),
-                        ),
-                      ),
+                const SizedBox(height: AppSpacing.md),
+                CommunityFilterRow(
+                  chips: [
+                    CampuslyChip(
+                      label: 'Open',
+                      selected: onlyOpen,
+                      tone: AppColors.diningTone,
+                      onSelected: (_) => setState(() => onlyOpen = true),
+                    ),
+                    CampuslyChip(
+                      label: 'All projects',
+                      selected: !onlyOpen,
+                      tone: AppColors.diningTone,
+                      onSelected: (_) => setState(() => onlyOpen = false),
+                    ),
                   ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                if (provider.isLoading)
+                  SkeletonList(
+                    label: 'Loading collaborations',
+                    builder: (_) => const SkeletonCard(),
+                  )
+                else if (provider.hasError)
+                  EmptyState.error(
+                    title: 'Could not load collaborations',
+                    message: provider.errorMessage ?? 'Something went wrong.',
+                    onRetry: provider.retry,
+                  )
+                else if (provider.collaborations.isEmpty)
+                  // Post an Idea, in the Community header, adds one.
+                  const EmptyState(
+                    icon: Icons.groups_outlined,
+                    tone: AppColors.academicTone,
+                    title: 'No collaborations yet',
+                    message:
+                        'New opportunities will appear here when students '
+                        'publish them.',
+                  )
+                else if (filteredProjects.isEmpty && query.isEmpty)
+                  // Only the Open filter hides them.
+                  EmptyState.noResults(
+                    title: 'No open opportunities',
+                    message:
+                        'Every team is full or closed right now. Browse all '
+                        'projects to see them.',
+                    clearLabel: 'Browse all projects',
+                    onClear: () => setState(() => onlyOpen = false),
+                  )
+                else if (filteredProjects.isEmpty)
+                  EmptyState.noResults(
+                    title: 'No matching projects',
+                    message: onlyOpen
+                        ? 'No open project matches "${searchQuery.trim()}". '
+                              'Try another search or browse all projects.'
+                        : 'No project matches "${searchQuery.trim()}". Try '
+                              'another search.',
+                    clearLabel: 'Clear search',
+                    onClear: _clearSearch,
+                  )
+                else ...[
+                  CommunityCount(count: filteredProjects.length),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xl),
+            sliver: CommunityCardSliver(
+              // Empty while loading or with an error or no matches.
+              itemCount: provider.isLoading || provider.hasError
+                  ? 0
+                  : filteredProjects.length,
+              itemBuilder: (context, index) {
+                final project = filteredProjects[index];
+                return _CollaborationCard(
+                  project: project,
+                  onTap: () => _openCollaboration(project),
                 );
               },
             ),
-
-          const SizedBox(height: 30),
+          ),
         ],
       ),
     );
   }
 }
 
+/// A project: title, two lines of description, up to three skills, the
+/// owner and its availability.
 class _CollaborationCard extends StatelessWidget {
-  const _CollaborationCard({required this.project, this.onTap});
+  const _CollaborationCard({required this.project, required this.onTap});
 
   final Collaboration project;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF153F34);
-    const muted = Color(0xFF638073);
+    final textTheme = Theme.of(context).textTheme;
 
-    final acceptingMembers = project.isOpen && !project.isFull;
-
-    final statusText = !project.isOpen
-        ? 'Closed'
-        : project.isFull
-        ? 'Team full'
-        : '${project.spotsLeft} '
-              '${project.spotsLeft == 1 ? 'spot' : 'spots'} left';
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              height: 105,
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              color: const Color(0xFFDFEAFC),
-              child: Stack(
-                children: [
-                  const Positioned(
-                    right: 0,
-                    top: -10,
-                    child: Icon(
-                      Icons.groups_outlined,
-                      size: 100,
-                      color: Color(0x335077C7),
-                    ),
-                  ),
-                  const Text(
-                    'TEAM OPPORTUNITY',
-                    style: TextStyle(
-                      color: Color(0xFF365C9B),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: acceptingMembers
-                            ? const Color(0xFFDCEEE0)
-                            : const Color(0xFFECECEC),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        statusText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: acceptingMembers
-                              ? green
-                              : const Color(0xFF666666),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    project.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: green,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  Text(
-                    project.description,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  if (project.skills.isNotEmpty) ...[
-                    const Text(
-                      'SKILLS NEEDED',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final skill in project.skills.take(5))
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0F2EE),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              skill,
-                              style: const TextStyle(
-                                color: green,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  Row(
-                    children: [
-                      const Icon(Icons.person_outline, size: 17, color: muted),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          project.ownerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ),
-                      Icon(
-                        onTap == null
-                            ? Icons.groups_outlined
-                            : Icons.arrow_outward,
-                        color: green,
-                        size: 19,
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  Text(
-                    '${project.collaboratorIds.length} '
-                    'of ${project.maxCollaborators} '
-                    'collaborator spots filled',
-                    style: const TextStyle(color: muted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CollaborationMessage extends StatelessWidget {
-  const _CollaborationMessage({
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.onRetry,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return CampuslyCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: const Color(0xFF153F34), size: 38),
-          const SizedBox(height: 14),
           Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 19,
-              color: Color(0xFF153F34),
-              fontWeight: FontWeight.w800,
+            project.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleSmall?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF638073), fontSize: 13),
+            project.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
           ),
-          if (onRetry != null) ...[
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Try Again')),
+          if (project.skills.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            SkillChips(labels: project.skills, maxShown: 3),
           ],
+          const SizedBox(height: AppSpacing.md),
+          // With large text the label moves under the owner.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.person_outline,
+                    size: AppIconSize.xs,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      project.ownerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              CollaborationStatusPill(collaboration: project),
+            ],
+          ),
         ],
       ),
     );

@@ -1,9 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../state/saved_events.dart';
-import '../theme/campusly_style.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_sizes.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_text_styles.dart';
+import '../utils/date_labels.dart';
+import '../utils/event_category_labels.dart';
+import '../widgets/campusly_card.dart';
+import '../widgets/event_poster.dart';
+import '../widgets/confirmation_dialog.dart';
 
+/// One event: its poster, title, category, organizer, date, time, place and
+/// description, with a button to save it.
 class EventDetailsScreen extends StatelessWidget {
   const EventDetailsScreen({
     super.key,
@@ -14,310 +26,178 @@ class EventDetailsScreen extends StatelessWidget {
   final Event event;
   final SavedEvents savedEvents;
 
-  static const green = CampuslyColors.green;
-  static const cream = CampuslyColors.cream;
+  /// The page content is at most this wide on large screens.
+  static const _maxContentWidth = 720.0;
 
-  String formatDateTime(DateTime date) {
-    String two(int number) => number.toString().padLeft(2, '0');
-
-    return '${two(date.day)}/${two(date.month)}/${date.year} '
-        'at ${two(date.hour)}:${two(date.minute)}';
-  }
+  /// The poster is 16:9, but never taller than this.
+  static const _maxPosterHeight = 320.0;
 
   // This is only a preview. Real notifications are not enabled.
   void showReminderPreview(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reminder Preview'),
-        content: Text(
+    showConfirmationDialog(
+      context,
+      title: 'Reminder Preview',
+      message:
           'A reminder for "${event.title}" would be '
           'scheduled 30 minutes before the event.\n\n'
           'Actual notifications are not enabled yet.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
+      buttonLabel: 'Done',
+      icon: Icons.notifications_active_outlined,
+      tone: AppColors.noticesTone,
+      barrierDismissible: true,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = _EventDetailsPalette.fromCategory(event.category);
+    final textTheme = Theme.of(context).textTheme;
+    final tone = AppColors.eventCategory(event.category);
+    final description = event.description.trim();
 
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'Event Details',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        backgroundColor: cream,
-        foregroundColor: green,
-        elevation: 0,
+        backgroundColor: AppColors.background,
         scrolledUnderElevation: 0,
       ),
       body: ListenableBuilder(
         listenable: savedEvents,
-        builder: (context, child) {
+        builder: (context, _) {
           final isSaved = savedEvents.isSaved(event.id);
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              0,
+              AppSpacing.page,
+              AppSpacing.xxl,
+            ),
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1000),
+                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // CATEGORY-COLORED HERO
-                      Container(
-                        height: 220,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: palette.background,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              right: -18,
-                              top: 12,
-                              child: Icon(
-                                palette.icon,
-                                size: 185,
-                                color: palette.foreground.withValues(
-                                  alpha: 0.13,
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    palette.label,
-                                    style: TextStyle(
-                                      color: palette.foreground,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                      letterSpacing: 1.8,
-                                    ),
-                                  ),
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        event.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: palette.foreground,
-                                          fontSize: 27,
-                                          fontWeight: FontWeight.w800,
-                                          height: 1.15,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.calendar_month_outlined,
-                                            size: 17,
-                                            color: palette.foreground,
-                                          ),
-                                          const SizedBox(width: 7),
-                                          Flexible(
-                                            child: Text(
-                                              formatDateTime(event.startAt),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: palette.foreground,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 30),
-
-                      // EVENT INFORMATION
-                      const Text(
-                        'Event information',
-                        style: TextStyle(
-                          color: Color(0xFF153F34),
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
                       LayoutBuilder(
-                        builder: (context, constraints) {
-                          const gap = 14.0;
-                          final twoColumns = constraints.maxWidth >= 680;
-
-                          final itemWidth = twoColumns
-                              ? (constraints.maxWidth - gap) / 2
-                              : constraints.maxWidth;
-
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: gap,
-                            children: [
-                              SizedBox(
-                                width: itemWidth,
-                                child: _DetailRow(
-                                  icon: Icons.calendar_today_outlined,
-                                  label: 'Starts',
-                                  value: formatDateTime(event.startAt),
-                                ),
-                              ),
-                              SizedBox(
-                                width: itemWidth,
-                                child: _DetailRow(
-                                  icon: Icons.schedule_outlined,
-                                  label: 'Ends',
-                                  value: formatDateTime(event.endAt),
-                                ),
-                              ),
-                              SizedBox(
-                                width: itemWidth,
-                                child: _DetailRow(
-                                  icon: Icons.location_on_outlined,
-                                  label: 'Location',
-                                  value: event.location,
-                                ),
-                              ),
-                              SizedBox(
-                                width: itemWidth,
-                                child: _DetailRow(
-                                  icon: Icons.groups_outlined,
-                                  label: 'Organizer',
-                                  value: event.organizerName,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                        builder: (context, constraints) => SizedBox(
+                          height: math.min(
+                            constraints.maxWidth * 9 / 16,
+                            _maxPosterHeight,
+                          ),
+                          child: EventPoster(
+                            event: event,
+                            borderRadius: BorderRadius.circular(AppRadius.hero),
+                            semanticLabel: 'Poster for ${event.title}',
+                            // The category is written below the poster.
+                            showCategoryLabel: false,
+                          ),
+                        ),
                       ),
-
-                      const SizedBox(height: 28),
-
-                      // DESCRIPTION
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
+                      const SizedBox(height: AppSpacing.lg),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tone.background,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            categoryLabel(event.category),
+                            style: textTheme.labelLarge?.copyWith(
+                              color: tone.foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          event.title,
+                          style: AppTextStyles.screenTitle(context),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'By ${event.organizerName}',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      CampuslyCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.xs,
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'About this event',
-                              style: TextStyle(
-                                color: Color(0xFF153F34),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 20,
-                              ),
+                            _InfoRow(
+                              icon: Icons.calendar_today_outlined,
+                              text: fullDateLabel(event.startAt),
                             ),
-                            const SizedBox(height: 14),
-                            Text(
-                              event.description.trim().isEmpty
-                                  ? 'No description provided.'
-                                  : event.description,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                height: 1.6,
-                                color: Color(0xFF53665C),
-                              ),
+                            const Divider(height: 1, color: AppColors.line),
+                            _InfoRow(
+                              icon: Icons.schedule_outlined,
+                              text: clockRangeLabel(event.startAt, event.endAt),
+                            ),
+                            const Divider(height: 1, color: AppColors.line),
+                            _InfoRow(
+                              icon: Icons.location_on_outlined,
+                              text: event.location,
                             ),
                           ],
                         ),
                       ),
-
-                      const SizedBox(height: 24),
-
-                      // SAVE EVENT BUTTON
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          if (isSaved) {
-                            savedEvents.unsave(event.id);
-                          } else {
-                            savedEvents.save(event.id);
-                          }
-                        },
+                      const SizedBox(height: AppSpacing.xl),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'About',
+                          style: AppTextStyles.sectionTitle(context),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        description.isEmpty
+                            ? 'No description provided.'
+                            : description,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.ink,
+                          height: 1.55,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      FilledButton.icon(
+                        onPressed: () => savedEvents.toggle(event.id),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(
+                            AppSizes.primaryButton,
+                          ),
+                        ),
                         icon: Icon(
                           isSaved ? Icons.bookmark : Icons.bookmark_outline,
                         ),
                         label: Text(
-                          isSaved
-                              ? 'Remove Saved Event'
-                              : "I'm Going / Save Event",
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF153F34),
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(54),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 16,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          isSaved ? 'Remove from saved' : 'Save event',
                         ),
                       ),
-
-                      const SizedBox(height: 12),
-
-                      // REMINDER PREVIEW BUTTON
+                      const SizedBox(height: AppSpacing.md),
                       OutlinedButton.icon(
                         onPressed: () => showReminderPreview(context),
-                        icon: const Icon(Icons.notifications_outlined),
-                        label: const Text('Set Reminder'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF153F34),
-                          minimumSize: const Size.fromHeight(54),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 16,
-                          ),
-                          side: const BorderSide(color: Color(0xFFCBD8CF)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
+                          minimumSize: const Size.fromHeight(
+                            AppSizes.primaryButton,
                           ),
                         ),
+                        icon: const Icon(Icons.notifications_outlined),
+                        label: const Text('Set reminder'),
                       ),
                     ],
                   ),
@@ -331,114 +211,32 @@ class EventDetailsScreen extends StatelessWidget {
   }
 }
 
-// REUSABLE INFORMATION CARD
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+/// An icon and a line of event information, such as the date.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.text});
 
   final IconData icon;
-  final String label;
-  final String value;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: const Color(0xFFDCEEE0),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 21, color: const Color(0xFF153F34)),
-          ),
-          const SizedBox(width: 14),
+          Icon(icon, size: AppIconSize.md, color: AppColors.primary),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF7A8B80),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: Color(0xFF153F34),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-}
-
-// MATCH CATEGORY COLORS WITH HOME AND EVENTS
-class _EventDetailsPalette {
-  const _EventDetailsPalette({
-    required this.background,
-    required this.foreground,
-    required this.icon,
-    required this.label,
-  });
-
-  final Color background;
-  final Color foreground;
-  final IconData icon;
-  final String label;
-
-  static _EventDetailsPalette fromCategory(EventCategory category) {
-    switch (category) {
-      case EventCategory.academic:
-        return const _EventDetailsPalette(
-          background: Color(0xFFEAE3FB),
-          foreground: Color(0xFF6740A1),
-          icon: Icons.school_outlined,
-          label: 'ACADEMIC EVENT',
-        );
-
-      case EventCategory.social:
-        return const _EventDetailsPalette(
-          background: Color(0xFFFCE4D4),
-          foreground: Color(0xFFA34C2C),
-          icon: Icons.celebration_outlined,
-          label: 'SOCIAL EVENT',
-        );
-
-      case EventCategory.sports:
-        return const _EventDetailsPalette(
-          background: Color(0xFFE6F4B5),
-          foreground: Color(0xFF476B20),
-          icon: Icons.sports_basketball_outlined,
-          label: 'SPORTS EVENT',
-        );
-
-      case EventCategory.clubs:
-        return const _EventDetailsPalette(
-          background: Color(0xFFDFEAFC),
-          foreground: Color(0xFF355DA0),
-          icon: Icons.groups_outlined,
-          label: 'CLUB EVENT',
-        );
-    }
   }
 }
