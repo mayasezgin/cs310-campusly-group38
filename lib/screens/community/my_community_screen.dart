@@ -545,21 +545,18 @@ class _CollaborationCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  project.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _titleStyle(context),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              // The team size is written below.
-              CollaborationStatusPill(collaboration: project, showSpots: false),
-            ],
+          StatusBadgeRow(
+            content: Text(
+              project.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: _titleStyle(context),
+            ),
+            // The team size is written below.
+            badge: CollaborationStatusPill(
+              collaboration: project,
+              showSpots: false,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -595,11 +592,9 @@ class _CollaborationCard extends StatelessWidget {
                       ).textTheme.labelMedium?.copyWith(color: AppColors.muted),
                     ),
                     if (pendingCount > 0)
-                      StatusLabel(
-                        icon: Icons.mark_email_unread_outlined,
+                      CommunityStatusBadge(
+                        status: CommunityStatus.pending,
                         label: _count(pendingCount, 'new request'),
-                        background: AppColors.noticesTone.background,
-                        foreground: AppColors.noticesTone.foreground,
                       ),
                   ],
                 ),
@@ -642,20 +637,14 @@ class _SentRequestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  request.collaborationTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _titleStyle(context),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              RequestStatusPill(status: request.status),
-            ],
+          StatusBadgeRow(
+            content: Text(
+              request.collaborationTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: _titleStyle(context),
+            ),
+            badge: RequestStatusPill(status: request.status),
           ),
           if (message.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),

@@ -335,8 +335,99 @@ class _RenderChipLine extends RenderBox
   }
 }
 
-/// A collaboration's availability as a small colored label: "2 spots
-/// left" (or "Open" when [showSpots] is off), "Team full" or "Closed".
+/// Every state a collaboration or a join request can be in, with the one
+/// label, icon and colors used for it on every screen.
+///
+/// Each state has its own icon and label as well as its color, so color is
+/// never the only way to tell them apart. All colors meet 4.5:1 contrast.
+enum CommunityStatus {
+  /// A collaboration with free spots: mint green.
+  open('Open', Icons.person_add_alt_1_outlined, AppColors.diningTone),
+
+  /// A join request waiting for the owner: soft amber.
+  pending('Pending', Icons.schedule_outlined, AppColors.noticesTone),
+
+  /// A join request the owner accepted: green.
+  accepted('Accepted', Icons.check_circle_outline, AppColors.successTone),
+
+  /// A join request the owner declined: muted red.
+  declined('Declined', Icons.cancel_outlined, AppColors.errorTone),
+
+  /// An open collaboration with no free spots: muted lavender.
+  full('Team full', Icons.group_off_outlined, AppColors.academicTone),
+
+  /// A collaboration that takes no requests: neutral grey.
+  closed('Closed', Icons.lock_outline, AppColors.inactiveTone);
+
+  const CommunityStatus(this.label, this.icon, this.tone);
+
+  final String label;
+  final IconData icon;
+  final CategoryTone tone;
+
+  /// Closed, Team full or Open, in that order.
+  static CommunityStatus of(Collaboration collaboration) =>
+      !collaboration.isOpen
+      ? closed
+      : collaboration.isFull
+      ? full
+      : open;
+
+  static CommunityStatus ofRequest(CollaborationRequestStatus status) =>
+      switch (status) {
+        CollaborationRequestStatus.pending => pending,
+        CollaborationRequestStatus.accepted => accepted,
+        CollaborationRequestStatus.declined => declined,
+      };
+}
+
+/// A compact rounded badge for a [CommunityStatus]: its icon and its label,
+/// or [label] when given, such as "2 spots left" or "3 new requests".
+///
+/// The text wraps instead of overflowing when the badge is given less room
+/// than it needs.
+class CommunityStatusBadge extends StatelessWidget {
+  const CommunityStatusBadge({super.key, required this.status, this.label});
+
+  final CommunityStatus status;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = status.tone;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm + 2,
+          vertical: 3,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(status.icon, size: 14, color: tone.foreground),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Text(
+                label ?? status.label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: tone.foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A collaboration's availability: "2 spots left" (or "Open" when
+/// [showSpots] is off), "Team full" or "Closed".
 class CollaborationStatusPill extends StatelessWidget {
   const CollaborationStatusPill({
     super.key,
@@ -347,7 +438,8 @@ class CollaborationStatusPill extends StatelessWidget {
   final Collaboration collaboration;
 
   /// Whether an open collaboration shows how many spots are left. Turn it
-  /// off where the numbers are shown next to the label.
+  /// off where the team size is shown next to the badge, so it isn't said
+  /// twice.
   final bool showSpots;
 
   /// "1 spot" or "3 spots".
@@ -355,118 +447,168 @@ class CollaborationStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, icon, background, foreground) = !collaboration.isOpen
-        ? ('Closed', Icons.lock_outline, AppColors.background, AppColors.muted)
-        : collaboration.isFull
-        ? (
-            'Team full',
-            Icons.group_off_outlined,
-            AppColors.noticesTone.background,
-            AppColors.noticesTone.foreground,
-          )
-        : (
-            showSpots ? '${spots(collaboration.spotsLeft)} left' : 'Open',
-            Icons.person_add_alt_1_outlined,
-            AppColors.diningTone.background,
-            AppColors.diningTone.foreground,
-          );
-
-    return StatusLabel(
-      icon: icon,
-      label: label,
-      background: background,
-      foreground: foreground,
-      bordered: !collaboration.isOpen,
+    final status = CommunityStatus.of(collaboration);
+    return CommunityStatusBadge(
+      status: status,
+      label: status == CommunityStatus.open && showSpots
+          ? '${spots(collaboration.spotsLeft)} left'
+          : null,
     );
   }
 }
 
-/// A join request's status: "Pending", "Accepted" or "Declined", in the
-/// same colors everywhere.
+/// A join request's status: "Pending", "Accepted" or "Declined".
 class RequestStatusPill extends StatelessWidget {
   const RequestStatusPill({super.key, required this.status});
 
   final CollaborationRequestStatus status;
 
   @override
-  Widget build(BuildContext context) {
-    final (label, icon, tone) = switch (status) {
-      CollaborationRequestStatus.pending => (
-        'Pending',
-        Icons.schedule_outlined,
-        AppColors.noticesTone,
-      ),
-      CollaborationRequestStatus.accepted => (
-        'Accepted',
-        Icons.check_circle_outline,
-        AppColors.diningTone,
-      ),
-      CollaborationRequestStatus.declined => (
-        'Declined',
-        Icons.cancel_outlined,
-        AppColors.socialTone,
-      ),
-    };
-    return StatusLabel(
-      icon: icon,
-      label: label,
-      background: tone.background,
-      foreground: tone.foreground,
-    );
+  Widget build(BuildContext context) =>
+      CommunityStatusBadge(status: CommunityStatus.ofRequest(status));
+}
+
+/// [content] with a status [badge] at its end, such as a card title and its
+/// status.
+///
+/// The badge sits beside the content while it takes at most half the width,
+/// as at normal text sizes. When large text or a narrow screen makes it
+/// wider, it moves under the content, so neither is squeezed.
+class StatusBadgeRow extends MultiChildRenderObjectWidget {
+  StatusBadgeRow({
+    super.key,
+    required Widget content,
+    required Widget badge,
+    this.centered = false,
+  }) : super(children: [content, badge]);
+
+  /// Centers the content and the badge vertically when side by side, rather
+  /// than lining up their tops.
+  final bool centered;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderStatusBadgeRow(centered: centered);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderStatusBadgeRow).centered = centered;
   }
 }
 
-/// A small rounded label with an icon, for statuses.
-class StatusLabel extends StatelessWidget {
-  const StatusLabel({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    this.bordered = false,
-  });
+class _BadgeRowParentData extends ContainerBoxParentData<RenderBox> {}
 
-  final IconData icon;
-  final String label;
-  final Color background;
-  final Color foreground;
+class _RenderStatusBadgeRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _BadgeRowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _BadgeRowParentData> {
+  _RenderStatusBadgeRow({required bool centered}) : _centered = centered;
 
-  /// Adds a thin line around pale labels, such as "Closed".
-  final bool bordered;
+  static const _gap = AppSpacing.sm;
+  static const _maxBadgeShare = 0.5;
+
+  bool _centered;
+  set centered(bool value) {
+    if (value == _centered) return;
+    _centered = value;
+    markNeedsLayout();
+  }
+
+  RenderBox get _child => firstChild!;
+  RenderBox get _badge => lastChild!;
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: bordered ? Border.fromBorderSide(AppBorders.hairline) : null,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm + 2,
-          vertical: 3,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: foreground),
-            const SizedBox(width: AppSpacing.xs),
-            Flexible(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BadgeRowParentData) {
+      child.parentData = _BadgeRowParentData();
+    }
+  }
+
+  /// Lays out both in [width] with [layoutChild], and returns their
+  /// offsets and the size.
+  (Offset, Offset, Size) _arrange(double width, ChildLayouter layoutChild) {
+    final badge = layoutChild(_badge, BoxConstraints(maxWidth: width));
+    if (badge.width <= width * _maxBadgeShare) {
+      final childWidth = math.max(0.0, width - badge.width - _gap);
+      final child = layoutChild(
+        _child,
+        BoxConstraints.tightFor(width: childWidth),
+      );
+      final height = math.max(child.height, badge.height);
+      double top(double h) => _centered ? (height - h) / 2 : 0;
+      return (
+        Offset(0, top(child.height)),
+        Offset(width - badge.width, top(badge.height)),
+        Size(width, height),
+      );
+    }
+    final child = layoutChild(_child, BoxConstraints.tightFor(width: width));
+    return (
+      Offset.zero,
+      Offset(0, child.height + _gap),
+      Size(width, child.height + _gap + badge.height),
     );
   }
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      constraints.constrain(
+        _arrange(constraints.maxWidth, ChildLayoutHelper.dryLayoutChild).$3,
+      );
+
+  @override
+  void performLayout() {
+    assert(constraints.hasBoundedWidth);
+    final (child, badge, size) = _arrange(
+      constraints.maxWidth,
+      ChildLayoutHelper.layoutChild,
+    );
+    (_child.parentData! as _BadgeRowParentData).offset = child;
+    (_badge.parentData! as _BadgeRowParentData).offset = badge;
+    this.size = constraints.constrain(size);
+  }
+
+  double _height(double width, double Function(RenderBox, double) heightOf) {
+    final badgeWidth = math.min(
+      width,
+      _badge.getMaxIntrinsicWidth(double.infinity),
+    );
+    if (badgeWidth <= width * _maxBadgeShare) {
+      return math.max(
+        heightOf(_child, math.max(0.0, width - badgeWidth - _gap)),
+        heightOf(_badge, badgeWidth),
+      );
+    }
+    return heightOf(_child, width) + _gap + heightOf(_badge, width);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _height(width, (box, w) => box.getMinIntrinsicHeight(w));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _height(width, (box, w) => box.getMaxIntrinsicHeight(w));
+
+  @override
+  double computeMinIntrinsicWidth(double height) => math.max(
+    _child.getMinIntrinsicWidth(height),
+    _badge.getMinIntrinsicWidth(height),
+  );
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _child.getMaxIntrinsicWidth(height) +
+      _gap +
+      _badge.getMaxIntrinsicWidth(height);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// How many of a collaboration's spots are filled, as text and a bar, and

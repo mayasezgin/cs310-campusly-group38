@@ -312,32 +312,34 @@ class _Requester extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final sent = request.createdAt;
-    return Row(
-      children: [
-        InitialsAvatar(name: request.requesterName),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                request.requesterName,
-                style: textTheme.titleSmall?.copyWith(
-                  color: AppColors.ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (sent != null)
+    return StatusBadgeRow(
+      centered: true,
+      content: Row(
+        children: [
+          InitialsAvatar(name: request.requesterName),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  'Sent ${dayMonthLabel(sent)}',
-                  style: AppTextStyles.caption(context),
+                  request.requesterName,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-            ],
+                if (sent != null)
+                  Text(
+                    'Sent ${dayMonthLabel(sent)}',
+                    style: AppTextStyles.caption(context),
+                  ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        RequestStatusPill(status: request.status),
-      ],
+        ],
+      ),
+      badge: RequestStatusPill(status: request.status),
     );
   }
 }
@@ -411,10 +413,11 @@ class _PendingRequestCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Styled like the Team full status it explains.
                 Icon(
-                  Icons.info_outline,
+                  CommunityStatus.full.icon,
                   size: AppIconSize.sm,
-                  color: AppColors.noticesTone.foreground,
+                  color: CommunityStatus.full.tone.foreground,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -423,7 +426,7 @@ class _PendingRequestCard extends StatelessWidget {
                     'accept more.',
                     style: AppTextStyles.caption(
                       context,
-                    )?.copyWith(color: AppColors.noticesTone.foreground),
+                    )?.copyWith(color: CommunityStatus.full.tone.foreground),
                   ),
                 ),
               ],

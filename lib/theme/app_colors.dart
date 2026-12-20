@@ -80,6 +80,14 @@ abstract final class AppColors {
   static const errorSoft = Color(0xFFFCE8E6);
   static const onErrorSoft = Color(0xFFA52D29);
 
+  /// Soft green for something accepted or done. Greener and stronger than
+  /// [dining], so it doesn't read as "open".
+  static const success = Color(0xFFD5EFCB);
+  static const onSuccess = Color(0xFF2B6420);
+
+  /// Light grey for something closed or inactive.
+  static const inactive = Color(0xFFEBEDE9);
+
   // ---------------------------------------------------------------------------
   // Tones
   // ---------------------------------------------------------------------------
@@ -93,6 +101,14 @@ abstract final class AppColors {
 
   /// White with dark green text, for neutral chips and cards.
   static const neutralTone = (background: surface, foreground: primary);
+
+  static const successTone = (background: success, foreground: onSuccess);
+
+  /// Muted red, for something declined.
+  static const errorTone = (background: errorSoft, foreground: onErrorSoft);
+
+  /// Grey with muted text, for something closed.
+  static const inactiveTone = (background: inactive, foreground: muted);
 
   /// Background and text color for each event category.
   ///

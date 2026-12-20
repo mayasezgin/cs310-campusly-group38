@@ -214,9 +214,8 @@ class _JoinAction extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (waiting > 0) ...[
-            _Status(
-              icon: Icons.mark_email_unread_outlined,
-              tone: AppColors.noticesTone,
+            _Status.of(
+              CommunityStatus.pending,
               title:
                   '$waiting new ${waiting == 1 ? 'request' : 'requests'} '
                   'to review',
@@ -269,9 +268,8 @@ class _JoinAction extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Status(
-              icon: Icons.schedule_outlined,
-              tone: AppColors.noticesTone,
+            _Status.of(
+              CommunityStatus.pending,
               title: 'Request pending',
               message: 'The owner has not answered yet.',
             ),
@@ -286,15 +284,13 @@ class _JoinAction extends StatelessWidget {
             ),
           ],
         ),
-        CollaborationRequestStatus.accepted => const _Status(
-          icon: Icons.check_circle_outline,
-          tone: AppColors.diningTone,
+        CollaborationRequestStatus.accepted => _Status.of(
+          CommunityStatus.accepted,
           title: 'Request accepted',
           message: 'You are part of this team.',
         ),
-        CollaborationRequestStatus.declined => const _Status(
-          icon: Icons.cancel_outlined,
-          tone: AppColors.socialTone,
+        CollaborationRequestStatus.declined => _Status.of(
+          CommunityStatus.declined,
           title: 'Request declined',
           message: 'The owner declined your request for this project.',
         ),
@@ -302,9 +298,8 @@ class _JoinAction extends StatelessWidget {
     }
 
     if (project.hasCollaborator(uid)) {
-      return const _Status(
-        icon: Icons.check_circle_outline,
-        tone: AppColors.diningTone,
+      return _Status.of(
+        CommunityStatus.accepted,
         title: 'You are part of this team',
       );
     }
@@ -347,6 +342,11 @@ class _Status extends StatelessWidget {
     this.message,
   });
 
+  /// A request or team status, in its shared icon and colors.
+  _Status.of(CommunityStatus status, {required this.title, this.message})
+    : icon = status.icon,
+      tone = status.tone;
+
   final IconData icon;
   final CategoryTone tone;
   final String title;
@@ -370,7 +370,10 @@ class _Status extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
+            // Only as tall as its text: alone in the bottom bar, a full
+            // height column would push the page content off the screen.
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
