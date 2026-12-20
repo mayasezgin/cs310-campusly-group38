@@ -23,6 +23,7 @@ import 'state/event_provider.dart';
 import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
 import 'state/user_preferences.dart';
+import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
 import 'widgets/campusly_navigation_bar.dart';
 import 'screens/community_discovery_screen.dart';
@@ -98,16 +99,47 @@ class _CampuslyNavigation extends StatefulWidget {
   State<_CampuslyNavigation> createState() => _CampuslyNavigationState();
 }
 
-class _CampuslyNavigationState extends State<_CampuslyNavigation> {
+class _CampuslyNavigationState extends State<_CampuslyNavigation>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = AppTab.home.index;
   String _homeSearchQuery = '';
   int _searchRequestId = 0;
   CommunitySection _communitySection = CommunitySection.showcase;
   int _communityRequestId = 0;
 
+  /// Fades the content in after a tab change. At rest it is fully opaque.
+  late final AnimationController _contentFade = AnimationController(
+    vsync: this,
+    duration: AppMotion.short,
+    value: 1,
+  );
+  late final _contentOpacity = CurvedAnimation(
+    parent: _contentFade,
+    curve: AppMotion.curve,
+  );
+
+  @override
+  void dispose() {
+    _contentOpacity.dispose();
+    _contentFade.dispose();
+    super.dispose();
+  }
+
+  /// Starts the content fade if [index] is another tab, unless the system
+  /// asks for reduced motion.
+  void _fadeInTab(int index) {
+    if (index == _selectedIndex) return;
+    if (AppMotion.reduced(context)) {
+      _contentFade.value = 1;
+    } else {
+      _contentFade.forward(from: 0);
+    }
+  }
+
   void _searchFromHome(String query) {
     // The Events screen shows all categories for a search from Home.
     context.read<UserPreferences>().selectEventCategory(null);
+    _fadeInTab(AppTab.events.index);
     setState(() {
       _homeSearchQuery = query;
       _searchRequestId++;
@@ -116,6 +148,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
   }
 
   void _selectTab(int index) {
+    _fadeInTab(index);
     setState(() {
       _selectedIndex = index;
     });
@@ -125,6 +158,7 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
 
   /// Opens the Community tab on [section], for the Home shortcuts.
   void _openCommunity(CommunitySection section) {
+    _fadeInTab(AppTab.community.index);
     setState(() {
       _communitySection = section;
       _communityRequestId++;
@@ -189,11 +223,16 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation> {
 
     return Scaffold(
       body: SafeArea(
-        // Keeps every tab alive, so each one keeps its scroll position,
-        // filters and search while another tab is shown.
-        child: IndexedStack(
-          index: _selectedIndex,
-          children: [for (final tab in AppTab.values) screenFor(tab)],
+        // Always here, so switching tabs never rebuilds the stack below.
+        child: FadeTransition(
+          opacity: _contentOpacity,
+          alwaysIncludeSemantics: true,
+          // Keeps every tab alive, so each one keeps its scroll position,
+          // filters and search while another tab is shown.
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: [for (final tab in AppTab.values) screenFor(tab)],
+          ),
         ),
       ),
 
