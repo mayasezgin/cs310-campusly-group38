@@ -81,3 +81,5 @@ app.*.map.json
 .env
 
 /android/build/
+
+.firebase/
