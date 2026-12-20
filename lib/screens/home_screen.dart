@@ -13,6 +13,7 @@ import '../widgets/campusly_card.dart';
 import '../widgets/campusly_search_field.dart';
 import '../widgets/campusly_wordmark.dart';
 import '../widgets/compact_event_card.dart';
+import '../widgets/editorial_heading.dart';
 import 'community_discovery_screen.dart';
 import 'event_details_screen.dart';
 import 'saved_events_page.dart';
@@ -108,10 +109,24 @@ class HomeScreen extends StatelessWidget {
   /// "Hello, Ada." for a student (first name only), the full name for a
   /// club, and "Hello there." for a guest or an account without a name.
   static String greetingFor(ClubAccount? account) {
+    final (:lead, :name, :end) = greetingParts(account);
+    return '$lead$name$end';
+  }
+
+  /// The greeting in three parts: [lead] in the bold sans-serif, the [name]
+  /// (or "there" for a guest) in the italic serif, and the closing period.
+  ///
+  /// The space before the name belongs to the name: the serif's space is
+  /// wider than the tightly spaced bold one, so the two words don't touch.
+  static ({String lead, String name, String end}) greetingParts(
+    ClubAccount? account,
+  ) {
     final fullName = account?.name.trim() ?? '';
-    if (account == null || fullName.isEmpty) return 'Hello there.';
+    if (account == null || fullName.isEmpty) {
+      return (lead: 'Hello', name: ' there', end: '.');
+    }
     final name = account.isClub ? fullName : fullName.split(RegExp(r'\s+'))[0];
-    return name.endsWith('.') ? 'Hello, $name' : 'Hello, $name.';
+    return (lead: 'Hello,', name: ' $name', end: name.endsWith('.') ? '' : '.');
   }
 
   /// The date as "Friday, 19 December".
@@ -149,7 +164,10 @@ class HomeScreen extends StatelessWidget {
           children: [
             _Header(onProfile: () => showTab(AppTab.profile)),
             const SizedBox(height: AppSpacing.md),
-            _Greeting(greeting: greetingFor(account), date: formatDate(today)),
+            _Greeting(
+              greeting: greetingParts(account),
+              date: formatDate(today),
+            ),
             const SizedBox(height: AppSpacing.lg),
             CampuslySearchField(
               hintText: 'Search events',
@@ -274,11 +292,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Today's date above "Hello, Ada.".
+/// Today's date above "Hello, *Ada*.", with the name in the italic serif.
 class _Greeting extends StatelessWidget {
   const _Greeting({required this.greeting, required this.date});
 
-  final String greeting;
+  final ({String lead, String name, String end}) greeting;
   final String date;
 
   @override
@@ -295,7 +313,12 @@ class _Greeting extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Semantics(
           header: true,
-          child: Text(greeting, style: AppTextStyles.screenTitle(context)),
+          child: EditorialHeading(
+            greeting.lead,
+            accent: greeting.name,
+            trailing: greeting.end.isEmpty ? null : greeting.end,
+            style: AppTextStyles.screenTitle(context),
+          ),
         ),
       ],
     );
@@ -363,37 +386,7 @@ class _CampusSummary extends StatelessWidget {
     } else if (count == 0) {
       status = Text('No upcoming events yet.', style: message);
     } else {
-      status = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$count',
-                  style: textTheme.displaySmall?.copyWith(
-                    color: AppColors.surface,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                  ),
-                ),
-                TextSpan(
-                  text: count == 1 ? ' upcoming event' : ' upcoming events',
-                  style: message,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '$countNextWeek in the next 7 days',
-            style: textTheme.bodySmall?.copyWith(
-              color: AppColors.onPrimaryMuted,
-            ),
-          ),
-        ],
-      );
+      status = _EventCount(count: count, countNextWeek: countNextWeek);
     }
 
     return Container(
@@ -402,23 +395,81 @@ class _CampusSummary extends StatelessWidget {
         color: AppColors.primary,
         borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
       ),
-      // Side by side when they fit, otherwise the button goes below.
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.end,
-        spacing: AppSpacing.lg,
-        runSpacing: AppSpacing.lg,
+      child: Row(
         children: [
-          status,
-          FilledButton.icon(
+          Expanded(child: status),
+          const SizedBox(width: AppSpacing.lg),
+          IconButton.filled(
+            tooltip: 'Browse events',
             onPressed: onBrowse,
-            style: FilledButton.styleFrom(
+            style: IconButton.styleFrom(
               backgroundColor: AppColors.accent,
               foregroundColor: AppColors.primary,
+              fixedSize: const Size.square(AppSizes.control),
             ),
-            icon: const Icon(Icons.arrow_forward, size: AppIconSize.sm),
-            iconAlignment: IconAlignment.end,
-            label: const Text('Browse events'),
+            icon: const Icon(Icons.arrow_forward, size: AppIconSize.md),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The number of upcoming events in lime, with "upcoming events" and the
+/// 7-day count beside it, or under it when they don't fit side by side.
+///
+/// Digits all have the same width, so "8" and "28" sit alike next to the
+/// label.
+class _EventCount extends StatelessWidget {
+  const _EventCount({required this.count, required this.countNextWeek});
+
+  final int count;
+  final int countNextWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final label = count == 1 ? 'upcoming event' : 'upcoming events';
+    final nextWeek = '$countNextWeek in the next 7 days';
+
+    return Semantics(
+      container: true,
+      label: '$count $label, $nextWeek',
+      excludeSemantics: true,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.xs,
+        children: [
+          Text(
+            '$count',
+            style: textTheme.displaySmall?.copyWith(
+              color: AppColors.accent,
+              fontWeight: FontWeight.w800,
+              height: 1,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: textTheme.titleMedium?.copyWith(
+                  color: AppColors.surface,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                nextWeek,
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.onPrimaryMuted,
+                ),
+              ),
+            ],
           ),
         ],
       ),

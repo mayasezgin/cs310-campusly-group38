@@ -10,6 +10,8 @@ import 'package:campusly/screens/community_discovery_screen.dart';
 import 'package:campusly/screens/event_details_screen.dart';
 import 'package:campusly/screens/home_screen.dart';
 import 'package:campusly/state/saved_events.dart';
+import 'package:campusly/theme/app_colors.dart';
+import 'package:campusly/theme/app_text_styles.dart';
 import 'package:campusly/theme/app_theme.dart';
 import 'package:campusly/widgets/compact_event_card.dart';
 import 'package:campusly/widgets/event_poster.dart';
@@ -125,6 +127,79 @@ void main() {
       },
     );
 
+    /// The greeting's styled parts: the base style and the name's span.
+    (TextStyle, TextSpan) greetingSpans(WidgetTester tester, String text) {
+      final heading = tester.widget<Text>(find.text(text));
+      final root = heading.textSpan! as TextSpan;
+      final name = root.children!.first as TextSpan;
+      return (heading.style!, name);
+    }
+
+    testWidgets('sets "Hello," in bold sans-serif and the name in the italic '
+        'serif', (tester) async {
+      await showHome(tester, events: const [], account: studentAda);
+
+      final (base, name) = greetingSpans(tester, 'Hello, Ada.');
+      expect(
+        base.fontWeight,
+        anyOf(FontWeight.w700, FontWeight.w800, FontWeight.w900),
+      );
+      expect(base.fontStyle, isNot(FontStyle.italic));
+      expect(base.fontFamily, isNot(AppTypography.serifFamily));
+
+      expect(name.toPlainText(), ' Ada');
+      expect(name.style!.fontFamily, AppTypography.serifFamily);
+      expect(name.style!.fontFamilyFallback, AppTypography.serifFallback);
+      expect(name.style!.fontStyle, FontStyle.italic);
+      expect(name.style!.fontWeight, FontWeight.w400);
+      // Same size as the rest, so the line stays even.
+      expect(name.style!.fontSize, base.fontSize);
+    });
+
+    testWidgets('a guest and a club get the serif accent too', (tester) async {
+      await showHome(tester, events: const []);
+      expect(greetingSpans(tester, 'Hello there.').$2.toPlainText(), ' there');
+
+      await showHome(tester, events: const [], account: roboticsClub);
+      expect(
+        greetingSpans(tester, 'Hello, Robotics Club.').$2.toPlainText(),
+        ' Robotics Club',
+      );
+    });
+
+    testWidgets('the greeting is a heading read as one sentence', (
+      tester,
+    ) async {
+      await showHome(tester, events: const [], account: studentAda);
+
+      expect(
+        tester.getSemantics(find.text('Hello, Ada.')),
+        isSemantics(label: 'Hello, Ada.', isHeader: true),
+      );
+    });
+
+    testWidgets('a long club name wraps instead of overflowing', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      const club = ClubAccount(
+        uid: 'club-long',
+        email: 'long@university.edu',
+        clubName: 'Campus Sustainability and Environmental Action Club',
+        emailVerified: true,
+        role: UserRole.club,
+      );
+      await showHome(tester, events: const [], account: club);
+
+      expect(tester.takeException(), isNull);
+      final greeting = find.text(
+        'Hello, Campus Sustainability and Environmental Action Club.',
+      );
+      expect(tester.getSize(greeting).width, lessThanOrEqualTo(320 - 40));
+    });
+
     testWidgets('shows the current date', (tester) async {
       await showHome(tester, events: const []);
 
@@ -172,11 +247,14 @@ void main() {
         ],
       );
 
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('upcoming events'), findsOneWidget);
+      expect(find.text('2 in the next 7 days'), findsOneWidget);
+      // Read out as one sentence.
       expect(
-        find.text('4 upcoming events', findRichText: true),
+        find.bySemanticsLabel('4 upcoming events, 2 in the next 7 days'),
         findsOneWidget,
       );
-      expect(find.text('2 in the next 7 days'), findsOneWidget);
     });
 
     testWidgets('uses the singular for one event', (tester) async {
@@ -185,15 +263,18 @@ void main() {
         events: [_event('a', 'Only Event', _now.add(const Duration(days: 1)))],
       );
 
-      expect(find.text('1 upcoming event', findRichText: true), findsOneWidget);
-      expect(find.text('1 in the next 7 days'), findsOneWidget);
+      expect(find.text('upcoming event'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('1 upcoming event, 1 in the next 7 days'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Browse events opens the Events tab', (tester) async {
       final selectedTabs = <int>[];
       await showHome(tester, events: const [], onTabSelected: selectedTabs.add);
 
-      await tapText(tester, 'Browse events');
+      await tester.tap(find.byTooltip('Browse events'));
 
       expect(selectedTabs, [AppTab.events.index]);
     });
@@ -204,7 +285,7 @@ void main() {
       expect(find.text('Loading upcoming events...'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Upcoming events'), findsNothing);
-      expect(find.text('Browse events'), findsOneWidget);
+      expect(find.byTooltip('Browse events'), findsOneWidget);
     });
 
     testWidgets('Home shows empty events state', (tester) async {
@@ -212,7 +293,7 @@ void main() {
 
       expect(find.text('No upcoming events yet.'), findsOneWidget);
       expect(find.text('Upcoming events'), findsNothing);
-      expect(find.text('Browse events'), findsOneWidget);
+      expect(find.byTooltip('Browse events'), findsOneWidget);
     });
 
     testWidgets('Home shows events loading error', (tester) async {
@@ -237,6 +318,116 @@ void main() {
       await tapText(tester, 'Try Again');
 
       expect(retries, 1);
+    });
+  });
+
+  group('campus summary layout', () {
+    List<Event> manyEvents(int count) => [
+      for (var i = 0; i < count; i++)
+        _event('e$i', 'Event $i', _now.add(Duration(hours: 2 + i * 12))),
+    ];
+
+    Future<void> showOn(
+      WidgetTester tester,
+      Size size, {
+      required int count,
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await showHome(tester, events: manyEvents(count));
+    }
+
+    Finder label(int count) =>
+        find.text(count == 1 ? 'upcoming event' : 'upcoming events');
+
+    testWidgets('the count is lime with even-width digits', (tester) async {
+      await showOn(tester, const Size(600, 900), count: 12);
+
+      final count = tester.widget<Text>(find.text('12'));
+      expect(count.style!.color, AppColors.accent);
+      expect(
+        count.style!.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+      final sevenDays = tester.widget<Text>(find.text('12 in the next 7 days'));
+      expect(sevenDays.style!.color, AppColors.onPrimaryMuted);
+    });
+
+    testWidgets('counts of any length sit centered beside the label', (
+      tester,
+    ) async {
+      for (final n in [1, 8, 28, 128]) {
+        await showOn(tester, const Size(600, 900), count: n);
+        expect(tester.takeException(), isNull, reason: '$n');
+
+        final number = tester.getRect(find.text('$n'));
+        final text = tester.getRect(
+          find.ancestor(of: label(n), matching: find.byType(Column)).first,
+        );
+        final browse = tester.getRect(find.byTooltip('Browse events'));
+        // Label right of the number, both centered on one line with the
+        // button.
+        expect(text.left, greaterThan(number.right), reason: '$n');
+        expect(text.center.dy, closeTo(number.center.dy, 1), reason: '$n');
+        expect(browse.center.dy, closeTo(number.center.dy, 1), reason: '$n');
+        expect(browse.left, greaterThan(text.right), reason: '$n');
+      }
+    });
+
+    testWidgets('on a narrow phone with large text the label moves under '
+        'the count', (tester) async {
+      await showOn(tester, const Size(320, 568), count: 128, textScale: 2);
+      expect(tester.takeException(), isNull);
+
+      final number = tester.getRect(find.text('128'));
+      final text = tester.getRect(label(128));
+      expect(text.top, greaterThan(number.bottom));
+      // The button stays beside the text, at full size.
+      final browse = tester.getSize(find.byTooltip('Browse events'));
+      expect(browse, const Size.square(48));
+    });
+
+    testWidgets('loading, empty and error states keep the Browse button', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final (events, loading, error) in [
+        (null, true, null),
+        (const <Event>[], false, null),
+        (const <Event>[], false, 'Network error'),
+      ]) {
+        await showHome(
+          tester,
+          events: events,
+          isLoading: loading,
+          error: error,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byTooltip('Browse events'), findsOneWidget);
+      }
+    });
+
+    testWidgets('Browse events is a labelled 48 dp button', (tester) async {
+      await showOn(tester, const Size(390, 844), count: 3);
+
+      final browse = find.byTooltip('Browse events');
+      expect(tester.getSize(browse), const Size.square(48));
+      expect(
+        tester.getSemantics(browse),
+        isSemantics(
+          tooltip: 'Browse events',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
     });
   });
 

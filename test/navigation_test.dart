@@ -285,10 +285,11 @@ void main() {
           .upcomingEvents;
       expect(upcoming, isNotEmpty);
       expect(
-        find.text(
-          '${upcoming.length} upcoming '
-          '${upcoming.length == 1 ? 'event' : 'events'}',
-          findRichText: true,
+        find.bySemanticsLabel(
+          RegExp(
+            '^${upcoming.length} upcoming '
+            '${upcoming.length == 1 ? 'event' : 'events'},',
+          ),
         ),
         findsOneWidget,
       );
