@@ -19,6 +19,7 @@ import '../community/community_widgets.dart';
 import '../community/my_community_screen.dart';
 import '../saved_events_page.dart';
 import 'account_flow_screen.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// The Profile tab: the account (login, sign-up, logout), saved events, and
 /// shortcuts to the student's Community content or the club's dashboard.
@@ -126,11 +127,12 @@ class ProfileScreen extends StatelessWidget {
       title: 'Log out?',
       message: 'You can keep browsing Campusly without an account.',
       confirmLabel: 'Log Out',
+      icon: Icons.logout,
     );
     if (!confirmed || !context.mounted) return;
     await context.read<ClubAuthProvider>().signOut();
     if (context.mounted) {
-      showCommunitySnackBar(context, 'You have been logged out.');
+      showFeedback(context, 'You have been logged out.');
     }
   }
 }

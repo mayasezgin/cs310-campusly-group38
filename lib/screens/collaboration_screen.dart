@@ -11,6 +11,8 @@ import '../widgets/campusly_chip.dart';
 import '../widgets/campusly_search_field.dart';
 import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'collaboration_details_screen.dart';
 
 /// Project Collaboration: search, the Open and All projects filters, and
@@ -30,6 +32,18 @@ class CollaborationScreen extends StatefulWidget {
 class _CollaborationScreenState extends State<CollaborationScreen> {
   String searchQuery = '';
   bool onlyOpen = true;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => searchQuery = '');
+  }
 
   void _openCollaboration(Collaboration project) {
     if (widget.onOpenCollaboration != null) {
@@ -73,6 +87,7 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
             sliver: SliverList.list(
               children: [
                 CampuslySearchField(
+                  controller: _searchController,
                   hintText: 'Search projects, owners or skills',
                   onChanged: (value) => setState(() => searchQuery = value),
                 ),
@@ -95,30 +110,46 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 if (provider.isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: Center(child: CircularProgressIndicator()),
+                  SkeletonList(
+                    label: 'Loading collaborations',
+                    builder: (_) => const SkeletonCard(),
                   )
                 else if (provider.hasError)
-                  CommunityListMessage(
-                    icon: Icons.error_outline,
+                  EmptyState.error(
                     title: 'Could not load collaborations',
-                    description:
-                        provider.errorMessage ?? 'Something went wrong.',
+                    message: provider.errorMessage ?? 'Something went wrong.',
                     onRetry: provider.retry,
                   )
-                else if (filteredProjects.isEmpty)
-                  CommunityListMessage(
+                else if (provider.collaborations.isEmpty)
+                  // Post an Idea, in the Community header, adds one.
+                  const EmptyState(
                     icon: Icons.groups_outlined,
-                    title: provider.collaborations.isEmpty
-                        ? 'No collaborations yet'
-                        : onlyOpen && query.isEmpty
-                        ? 'No open opportunities'
-                        : 'No matching projects',
-                    description: provider.collaborations.isEmpty
-                        ? 'New opportunities will appear here when students '
-                              'publish them.'
-                        : 'Try another search or browse all projects.',
+                    tone: AppColors.academicTone,
+                    title: 'No collaborations yet',
+                    message:
+                        'New opportunities will appear here when students '
+                        'publish them.',
+                  )
+                else if (filteredProjects.isEmpty && query.isEmpty)
+                  // Only the Open filter hides them.
+                  EmptyState.noResults(
+                    title: 'No open opportunities',
+                    message:
+                        'Every team is full or closed right now. Browse all '
+                        'projects to see them.',
+                    clearLabel: 'Browse all projects',
+                    onClear: () => setState(() => onlyOpen = false),
+                  )
+                else if (filteredProjects.isEmpty)
+                  EmptyState.noResults(
+                    title: 'No matching projects',
+                    message: onlyOpen
+                        ? 'No open project matches "${searchQuery.trim()}". '
+                              'Try another search or browse all projects.'
+                        : 'No project matches "${searchQuery.trim()}". Try '
+                              'another search.',
+                    clearLabel: 'Clear search',
+                    onClear: _clearSearch,
                   )
                 else ...[
                   CommunityCount(count: filteredProjects.length),

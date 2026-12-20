@@ -11,6 +11,8 @@ import '../widgets/campusly_chip.dart';
 import '../widgets/campusly_search_field.dart';
 import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'showcase_details_screen.dart';
 
 /// Student Showcase: search, skill filters and a portfolio grid of project
@@ -50,6 +52,22 @@ class ShowcaseScreen extends StatefulWidget {
 class _ShowcaseScreenState extends State<ShowcaseScreen> {
   String searchQuery = '';
   String? selectedTag;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Shows every project again, from the no results state.
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      searchQuery = '';
+      selectedTag = null;
+    });
+  }
 
   void _openProject(Showcase project) {
     if (widget.onOpenProject != null) {
@@ -103,6 +121,7 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
             sliver: SliverList.list(
               children: [
                 CampuslySearchField(
+                  controller: _searchController,
                   hintText: 'Search projects, creators or skills',
                   onChanged: (value) => setState(() => searchQuery = value),
                 ),
@@ -128,29 +147,30 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 if (provider.isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const _PortfolioGridSkeleton()
                 else if (provider.hasError)
-                  CommunityListMessage(
-                    icon: Icons.error_outline,
+                  EmptyState.error(
                     title: 'Could not load projects',
-                    description:
+                    message:
                         provider.errorMessage ??
                         'An unexpected error occurred.',
                     onRetry: provider.retry,
                   )
+                else if (projects.isEmpty)
+                  // Share Project, in the Community header, adds one.
+                  const EmptyState(
+                    icon: Icons.lightbulb_outline,
+                    tone: AppColors.noticesTone,
+                    title: 'No student projects yet',
+                    message:
+                        'Student projects will appear here when they are '
+                        'published.',
+                  )
                 else if (filteredProjects.isEmpty)
-                  CommunityListMessage(
-                    icon: Icons.folder_open_outlined,
-                    title: projects.isEmpty
-                        ? 'No student projects yet'
-                        : 'No matching projects',
-                    description: projects.isEmpty
-                        ? 'Student projects will appear here when they are '
-                              'published.'
-                        : 'Try another search or skill.',
+                  EmptyState.noResults(
+                    title: 'No matching projects',
+                    message: 'Try another search or skill.',
+                    onClear: _clearFilters,
                   )
                 else ...[
                   CommunityCount(count: filteredProjects.length),
@@ -284,6 +304,83 @@ class _PortfolioCard extends StatelessWidget {
                     color: AppColors.muted,
                     semanticLabel: 'Has a project link',
                   ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two rows of placeholder cards in the portfolio grid's columns, shaped
+/// like [_PortfolioCard], while the projects load.
+class _PortfolioGridSkeleton extends StatelessWidget {
+  const _PortfolioGridSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SkeletonPulse(
+      label: 'Loading student projects',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = ShowcaseScreen.columnsFor(
+            constraints.maxWidth,
+            MediaQuery.textScalerOf(context),
+          );
+          Widget row() => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var column = 0; column < columns; column++) ...[
+                if (column > 0) const SizedBox(width: AppSpacing.md),
+                const Expanded(child: _PortfolioCardSkeleton()),
+              ],
+            ],
+          );
+          return Column(
+            children: [
+              row(),
+              const SizedBox(height: AppSpacing.md),
+              row(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PortfolioCardSkeleton extends StatelessWidget {
+  const _PortfolioCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.fromBorderSide(AppBorders.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AspectRatio(
+            aspectRatio: ProjectImage.aspectRatio,
+            child: SkeletonBlock(radius: 0),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(style: textTheme.titleSmall, widthFactor: 0.8),
+                const SizedBox(height: AppSpacing.xs),
+                SkeletonLine(style: textTheme.bodySmall),
+                SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.6),
+                const SizedBox(height: AppSpacing.md),
+                SkeletonLine(style: textTheme.labelMedium, widthFactor: 0.5),
               ],
             ),
           ),

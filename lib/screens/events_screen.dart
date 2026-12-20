@@ -14,8 +14,9 @@ import '../utils/event_category_labels.dart';
 import '../widgets/campusly_chip.dart';
 import '../widgets/campusly_search_field.dart';
 import '../widgets/compact_event_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/event_poster.dart';
-import '../widgets/student_data_state.dart';
+import '../widgets/skeleton.dart';
 import 'event_details_screen.dart';
 
 /// The Events tab: search, category filters, the next event as a featured
@@ -103,6 +104,35 @@ class _EventsScreenState extends State<EventsScreen> {
     _selectCategory(null);
   }
 
+  /// The page around [children], with the background and padding of the
+  /// event list.
+  Widget _page(BuildContext context, List<Widget> children) => ColoredBox(
+    color: AppColors.background,
+    child: ListView(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.pageGutter(MediaQuery.sizeOf(context).width),
+        vertical: AppSpacing.lg,
+      ),
+      children: children,
+    ),
+  );
+
+  /// Says what found nothing: the search, the category or both.
+  String _noMatchesMessage(String query) {
+    final category = selectedCategory;
+    final search = searchQuery.trim();
+    if (search.isNotEmpty && category != null) {
+      return 'No ${categoryLabel(category)} event matches "$search".';
+    }
+    if (search.isNotEmpty) {
+      return 'No event, place or club matches "$search".';
+    }
+    if (category != null) {
+      return 'There are no upcoming ${categoryLabel(category)} events.';
+    }
+    return 'Try another search or category.';
+  }
+
   void _openDetails(Event event) {
     Navigator.push<void>(
       context,
@@ -115,32 +145,59 @@ class _EventsScreenState extends State<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = Semantics(
+      header: true,
+      child: Text('Events', style: AppTextStyles.screenTitle(context)),
+    );
+    final search = CampuslySearchField(
+      controller: _searchController,
+      hintText: 'Search events, places or clubs',
+      onChanged: (value) => setState(() => searchQuery = value),
+    );
+    final filters = _CategoryFilters(
+      selected: selectedCategory,
+      onSelected: _selectCategory,
+    );
+
+    // While loading, the search and filters already show, above cards
+    // shaped like the events, so nothing moves when the events arrive.
     if (widget.isLoading) {
-      return const ColoredBox(
-        color: AppColors.background,
-        child: StudentDataStateView.loading(
-          message: 'Loading campus events...',
-        ),
-      );
+      return _page(context, [
+        title,
+        const SizedBox(height: AppSpacing.md),
+        search,
+        const SizedBox(height: AppSpacing.md),
+        filters,
+        const SizedBox(height: AppSpacing.lg),
+        const _EventsSkeleton(),
+      ]);
     }
 
     if (widget.loadError != null) {
-      return ColoredBox(
-        color: AppColors.background,
-        child: StudentDataStateView.error(
-          message: 'Could not load campus events.',
+      return _page(context, [
+        title,
+        const SizedBox(height: AppSpacing.lg),
+        EmptyState.error(
+          title: 'Could not load campus events',
+          message: widget.loadError!,
           onRetry: widget.onRetry,
         ),
-      );
+      ]);
     }
 
     if (widget.events.isEmpty) {
-      return const ColoredBox(
-        color: AppColors.background,
-        child: StudentDataStateView.empty(
-          message: 'No campus events available yet.',
+      return _page(context, [
+        title,
+        const SizedBox(height: AppSpacing.lg),
+        const EmptyState(
+          icon: Icons.event_outlined,
+          tone: AppColors.academicTone,
+          title: 'No campus events yet',
+          message:
+              'When clubs and departments publish events, they appear '
+              'here.',
         ),
-      );
+      ]);
     }
 
     final query = searchQuery.trim().toLowerCase();
@@ -175,21 +232,11 @@ class _EventsScreenState extends State<EventsScreen> {
             vertical: AppSpacing.lg,
           ),
           children: [
-            Semantics(
-              header: true,
-              child: Text('Events', style: AppTextStyles.screenTitle(context)),
-            ),
+            title,
             const SizedBox(height: AppSpacing.md),
-            CampuslySearchField(
-              controller: _searchController,
-              hintText: 'Search events, places or clubs',
-              onChanged: (value) => setState(() => searchQuery = value),
-            ),
+            search,
             const SizedBox(height: AppSpacing.md),
-            _CategoryFilters(
-              selected: selectedCategory,
-              onSelected: _selectCategory,
-            ),
+            filters,
             const SizedBox(height: AppSpacing.lg),
             if (featured != null) ...[
               _FeaturedEventCard(
@@ -225,7 +272,11 @@ class _EventsScreenState extends State<EventsScreen> {
                 ),
               ),
             if (filteredEvents.isEmpty)
-              _NoMatches(onClear: _clearFilters)
+              EmptyState.noResults(
+                title: 'No matching events',
+                message: _noMatchesMessage(query),
+                onClear: _clearFilters,
+              )
             else
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -408,29 +459,93 @@ class _FeaturedEventCard extends StatelessWidget {
   }
 }
 
-/// Shown when no event matches the search and category.
-class _NoMatches extends StatelessWidget {
-  const _NoMatches({required this.onClear});
-
-  final VoidCallback onClear;
+/// Placeholders for the featured card and the next compact rows, in the
+/// same layout, shown while the events load.
+class _EventsSkeleton extends StatelessWidget {
+  const _EventsSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+    final textTheme = Theme.of(context).textTheme;
+    return SkeletonPulse(
+      label: 'Loading campus events',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'No matching events found.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body(
-              context,
-            )?.copyWith(color: AppColors.muted),
+          Container(
+            // Rounds the poster placeholder's top corners with the card.
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.fromBorderSide(AppBorders.hairline),
+              borderRadius: BorderRadius.circular(AppRadius.hero),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) => SkeletonBlock(
+                    height: math.min(
+                      constraints.maxWidth * 9 / 16,
+                      _FeaturedEventCard._maxPosterHeight,
+                    ),
+                    radius: 0,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonLine(
+                        style: AppTextStyles.eyebrow(context),
+                        widthFactor: 0.45,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      SkeletonLine(
+                        style: textTheme.titleLarge,
+                        widthFactor: 0.75,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      SkeletonLine(
+                        style: textTheme.bodySmall,
+                        widthFactor: 0.6,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton(
-            onPressed: onClear,
-            child: const Text('Clear search and filters'),
+          const SizedBox(height: AppSpacing.xl),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: SkeletonLine(
+              style: AppTextStyles.sectionTitle(context),
+              widthFactor: 0.4,
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns =
+                  constraints.maxWidth >= _EventsScreenState._twoColumnWidth
+                  ? 2
+                  : 1;
+              final width =
+                  (constraints.maxWidth - AppSpacing.md * (columns - 1)) /
+                  columns;
+              return Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (var i = 0; i < 2 * columns; i++)
+                    SizedBox(
+                      width: width,
+                      child: const CompactEventCardSkeleton(),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),

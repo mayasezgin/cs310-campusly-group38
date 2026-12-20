@@ -16,6 +16,7 @@ import '../../widgets/form/form_scaffold.dart';
 import '../../widgets/form/form_section.dart';
 import '../../widgets/form/image_link_field.dart';
 import '../../widgets/form/labeled_text_field.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Form that lets a club create a new event, or edit one of its events.
 ///
@@ -175,11 +176,10 @@ class _AddEventScreenState extends State<AddEventScreen> {
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Please fix the highlighted fields.')),
-        );
+      messenger.showFeedback(
+        'Please fix the highlighted fields.',
+        kind: FeedbackKind.warning,
+      );
       return;
     }
 
@@ -225,9 +225,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
     if (!mounted) return;
 
     if (_isEditing) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Event updated.')));
+      messenger.showFeedback('Event updated.', kind: FeedbackKind.success);
     } else {
       await showConfirmationDialog(
         context,

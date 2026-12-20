@@ -11,6 +11,7 @@ import '../../widgets/form/form_section.dart';
 import '../../widgets/form/image_link_field.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import 'community_widgets.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Form for posting a new Student Showcase project, or editing one of the
 /// signed-in student's projects when [showcase] is given.
@@ -70,7 +71,11 @@ class _ShowcaseFormScreenState extends State<ShowcaseFormScreen> {
   Future<void> _save() async {
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
-      showCommunitySnackBar(context, 'Please fix the errors above.');
+      showFeedback(
+        context,
+        'Please fix the errors above.',
+        kind: FeedbackKind.warning,
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -110,9 +115,10 @@ class _ShowcaseFormScreenState extends State<ShowcaseFormScreen> {
       return;
     }
     if (!mounted) return;
-    showCommunitySnackBar(
+    showFeedback(
       context,
       _isEditing ? 'Project updated.' : 'Project shared with the community.',
+      kind: FeedbackKind.success,
     );
     Navigator.of(context).pop();
   }

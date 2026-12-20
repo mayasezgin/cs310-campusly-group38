@@ -96,8 +96,12 @@ void main() {
     testWidgets('Menu screen shows loading state', (tester) async {
       await pumpMenu(tester, isLoading: true);
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Loading cafeteria menu...'), findsOneWidget);
+      // Both meal panels keep their place, with placeholder dishes.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.bySemanticsLabel('Loading lunch menu'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading dinner menu'), findsOneWidget);
+      expect(find.text('Lunch'), findsOneWidget);
+      expect(find.text('Dinner'), findsOneWidget);
       expectFrame();
     });
 
@@ -122,8 +126,9 @@ void main() {
     testWidgets('Menu screen displays loading errors', (tester) async {
       await pumpMenu(tester, loadError: 'Network error');
 
-      expect(find.text('Could not load cafeteria menu.'), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(find.text('Could not load the cafeteria menu'), findsOneWidget);
+      expect(find.text('Network error'), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
       expect(find.text('Lunch'), findsNothing);
       expectFrame();
     });
@@ -366,7 +371,7 @@ void main() {
         expect(find.text('$day'), findsOneWidget, reason: '$day');
       }
       expect(find.text('Thursday, 17 January'), findsOneWidget);
-      expect(find.text('Loading cafeteria menu...'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading lunch menu'), findsOneWidget);
       expectFrame();
 
       week.add([
@@ -435,7 +440,7 @@ void main() {
       );
       await pickOnCalendar(tester, '17');
 
-      expect(find.text('Could not load cafeteria menu.'), findsOneWidget);
+      expect(find.text('Could not load the cafeteria menu'), findsOneWidget);
       expectFrame();
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();

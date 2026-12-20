@@ -14,6 +14,8 @@ import '../widgets/campusly_search_field.dart';
 import '../widgets/campusly_wordmark.dart';
 import '../widgets/compact_event_card.dart';
 import '../widgets/editorial_heading.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'community_discovery_screen.dart';
 import 'event_details_screen.dart';
 import 'saved_events_page.dart';
@@ -141,6 +143,8 @@ class HomeScreen extends StatelessWidget {
     final nextWeek = today.add(const Duration(days: 7));
     final showEventList =
         !isLoadingEvents && eventsLoadError == null && upcoming.isNotEmpty;
+    // While loading, placeholder rows hold the list's place.
+    final showEventSection = showEventList || isLoadingEvents;
 
     void showTab(AppTab tab) => onTabSelected?.call(tab.index);
 
@@ -222,13 +226,16 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
-            if (!showEventList)
+            if (!showEventSection)
               dining
             else
               LayoutBuilder(
                 builder: (context, constraints) {
                   final eventList = _UpcomingEvents(
-                    events: upcoming.take(maxListedEvents).toList(),
+                    events: showEventList
+                        ? upcoming.take(maxListedEvents).toList()
+                        : const [],
+                    isLoading: !showEventList,
                     now: today,
                     savedEvents: savedEvents,
                     onSeeAll: () => showTab(AppTab.events),
@@ -351,19 +358,39 @@ class _CampusSummary extends StatelessWidget {
 
     final Widget status;
     if (isLoading) {
-      status = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox.square(
-            dimension: AppIconSize.sm,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.accent,
+      // Shaped like the count and its two lines.
+      status = SkeletonPulse(
+        label: 'Loading the event count',
+        child: Row(
+          children: [
+            SizedBox(
+              width: 52,
+              child: SkeletonLine(
+                style: textTheme.displaySmall?.copyWith(height: 1),
+                color: AppColors.accent.withValues(alpha: 0.35),
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Flexible(child: Text('Loading upcoming events...', style: message)),
-        ],
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonLine(
+                    style: textTheme.titleMedium?.copyWith(height: 1.2),
+                    widthFactor: 0.7,
+                    color: AppColors.surface.withValues(alpha: 0.2),
+                  ),
+                  const SizedBox(height: 2),
+                  SkeletonLine(
+                    style: textTheme.bodySmall,
+                    widthFactor: 0.5,
+                    color: AppColors.surface.withValues(alpha: 0.14),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     } else if (loadError != null) {
       status = Column(
@@ -587,9 +614,13 @@ class _UpcomingEvents extends StatelessWidget {
     required this.now,
     required this.savedEvents,
     required this.onSeeAll,
+    this.isLoading = false,
   });
 
   final List<Event> events;
+
+  /// Shows placeholder rows instead of [events].
+  final bool isLoading;
   final DateTime now;
   final SavedEvents savedEvents;
   final VoidCallback onSeeAll;
@@ -613,39 +644,45 @@ class _UpcomingEvents extends StatelessWidget {
             side: AppBorders.hairline,
           ),
           clipBehavior: Clip.antiAlias,
-          child: ListenableBuilder(
-            listenable: savedEvents,
-            builder: (context, _) => Column(
-              children: [
-                for (final (index, event) in events.indexed) ...[
-                  if (index > 0)
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: AppSpacing.lg,
-                      endIndent: AppSpacing.lg,
-                      color: AppColors.line,
-                    ),
-                  CompactEventCard(
-                    event: event,
-                    now: now,
-                    framed: false,
-                    isSaved: savedEvents.isSaved(event.id),
-                    onToggleSaved: () => savedEvents.toggle(event.id),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (context) => EventDetailsScreen(
-                          event: event,
-                          savedEvents: savedEvents,
-                        ),
-                      ),
-                    ),
+          child: isLoading
+              ? const SkeletonPulse(
+                  label: 'Loading upcoming events',
+                  child: Column(
+                    children: [
+                      CompactEventCardSkeleton(framed: false),
+                      _RowDivider(),
+                      CompactEventCardSkeleton(framed: false),
+                      _RowDivider(),
+                      CompactEventCardSkeleton(framed: false),
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
+                )
+              : ListenableBuilder(
+                  listenable: savedEvents,
+                  builder: (context, _) => Column(
+                    children: [
+                      for (final (index, event) in events.indexed) ...[
+                        if (index > 0) const _RowDivider(),
+                        CompactEventCard(
+                          event: event,
+                          now: now,
+                          framed: false,
+                          isSaved: savedEvents.isSaved(event.id),
+                          onToggleSaved: () => savedEvents.toggle(event.id),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (context) => EventDetailsScreen(
+                                event: event,
+                                savedEvents: savedEvents,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
         ),
       ],
     );
@@ -670,40 +707,36 @@ class _TodaysDining extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final message = AppTextStyles.body(
-      context,
-    )?.copyWith(color: AppColors.muted);
     final menu = this.menu;
 
     final Widget content;
     if (isLoading) {
-      content = Row(
-        children: [
-          const SizedBox.square(
-            dimension: AppIconSize.sm,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(child: Text("Loading today's menu...", style: message)),
-        ],
+      content = const SkeletonPulse(
+        label: "Loading today's menu",
+        child: Column(
+          children: [
+            _MealLineSkeleton(),
+            SizedBox(height: AppSpacing.md),
+            _MealLineSkeleton(),
+          ],
+        ),
       );
     } else if (loadError != null) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text("Could not load today's menu.", style: message),
-          const SizedBox(height: AppSpacing.xs),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh, size: AppIconSize.md),
-            label: const Text('Try Again'),
-          ),
-        ],
+      content = EmptyState.error(
+        compact: true,
+        framed: false,
+        title: "Could not load today's menu",
+        message: loadError!,
+        onRetry: onRetry,
       );
     } else if (menu == null) {
-      content = Text(
-        'No cafeteria menu published for today yet.',
-        style: message,
+      // Full menu, above, opens other days.
+      content = const EmptyState(
+        compact: true,
+        framed: false,
+        icon: Icons.restaurant_menu,
+        title: 'No menu for today yet',
+        message: "The cafeteria hasn't published today's lunch or dinner.",
       );
     } else {
       content = Column(
@@ -788,6 +821,46 @@ class _MealLine extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The thin line between the rows of the upcoming events card.
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    indent: AppSpacing.lg,
+    endIndent: AppSpacing.lg,
+    color: AppColors.line,
+  );
+}
+
+/// A placeholder for one [_MealLine], while the menu loads.
+class _MealLineSkeleton extends StatelessWidget {
+  const _MealLineSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        const SkeletonBlock(width: 40, height: 40),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonLine(style: textTheme.labelLarge, widthFactor: 0.3),
+              const SizedBox(height: 2),
+              SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.85),
             ],
           ),
         ),

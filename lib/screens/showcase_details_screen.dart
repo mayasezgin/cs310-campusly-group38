@@ -12,10 +12,11 @@ import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/campusly_card.dart';
-import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
 import 'community/community_widgets.dart';
 import 'community/showcase_form_screen.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/feedback_snack_bar.dart';
 
 /// One showcase project: its image, title, creator, description, skills and
 /// link. Its creator can edit or delete it from here.
@@ -33,7 +34,11 @@ class ShowcaseDetailsScreen extends StatelessWidget {
   Future<void> _copyLink(BuildContext context, String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     if (!context.mounted) return;
-    showCommunitySnackBar(context, 'Project link copied to clipboard');
+    showFeedback(
+      context,
+      'Project link copied to clipboard.',
+      kind: FeedbackKind.success,
+    );
   }
 
   /// Deletes the project after asking, like My Community does.
@@ -50,11 +55,13 @@ class ShowcaseDetailsScreen extends StatelessWidget {
     try {
       await context.read<ShowcaseProvider>().deleteShowcase(project);
     } on DataException catch (e) {
-      if (context.mounted) showCommunitySnackBar(context, e.message);
+      if (context.mounted) {
+        showFeedback(context, e.message, kind: FeedbackKind.error);
+      }
       return;
     }
     if (!context.mounted) return;
-    showCommunitySnackBar(context, 'Project deleted.');
+    showFeedback(context, 'Project deleted.', kind: FeedbackKind.success);
     Navigator.of(context).pop();
   }
 
@@ -260,20 +267,14 @@ class _Unavailable extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.page),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CommunityListMessage(
-              icon: Icons.folder_off_outlined,
-              title: 'Project unavailable',
-              description: message ?? 'This project may have been removed.',
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Back to Showcase'),
-            ),
-          ],
+        child: EmptyState(
+          kind: EmptyStateKind.unavailable,
+          icon: Icons.folder_off_outlined,
+          title: 'Project unavailable',
+          message: message ?? 'This project may have been removed.',
+          actionLabel: 'Back to Showcase',
+          actionIcon: Icons.arrow_back,
+          onAction: () => Navigator.pop(context),
         ),
       ),
     );

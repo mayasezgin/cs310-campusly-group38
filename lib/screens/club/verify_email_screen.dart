@@ -13,6 +13,7 @@ import '../../widgets/auth_page.dart';
 import '../../widgets/campusly_card.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Asks a signed-in account to verify its email before a club can open the
 /// Club Dashboard or a student can post in Community.
@@ -96,11 +97,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           .checkEmailVerified();
       if (verified) {
         // The auth gate is replacing this screen with the dashboard.
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Your email has been verified.')),
-          );
+        messenger.showFeedback(
+          'Your email has been verified.',
+          kind: FeedbackKind.success,
+        );
       } else {
         _showMessage(
           "Your email isn't verified yet. Open the link in the verification "
@@ -132,11 +132,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     final messenger = ScaffoldMessenger.of(context);
     // The auth gate replaces this screen with Club Login after logout.
     await context.read<ClubAuthProvider>().signOut();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('You have been logged out.')),
-      );
+    messenger.showFeedback('You have been logged out.');
   }
 
   @override

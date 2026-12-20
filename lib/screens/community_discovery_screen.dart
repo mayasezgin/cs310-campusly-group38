@@ -13,6 +13,7 @@ import 'community/collaboration_form_screen.dart';
 import 'community/showcase_form_screen.dart';
 import 'profile/account_flow_screen.dart';
 import 'showcase_screen.dart';
+import '../widgets/feedback_snack_bar.dart';
 
 /// The two sections of the Community tab.
 enum CommunitySection { showcase, collaborate }
@@ -66,20 +67,15 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(access.postBlockedReason ?? ''),
-          // A signed-out user can log in from here.
-          action: access.account == null
-              ? SnackBarAction(
-                  label: 'Log in',
-                  onPressed: () => AccountFlowScreen.open(context),
-                )
-              : null,
-        ),
-      );
+    final signedOut = access.account == null;
+    showFeedback(
+      context,
+      access.postBlockedReason ?? '',
+      kind: FeedbackKind.warning,
+      // A signed-out user can log in from here.
+      actionLabel: signedOut ? 'Log in' : null,
+      onAction: signedOut ? () => AccountFlowScreen.open(context) : null,
+    );
   }
 
   @override

@@ -14,11 +14,13 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/date_labels.dart';
 import '../../widgets/campusly_card.dart';
-import '../../widgets/community_list.dart';
 import '../../widgets/community_tags.dart';
 import '../../widgets/initials_avatar.dart';
 import 'collaboration_form_screen.dart';
 import 'community_widgets.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Lets the owner of a collaboration answer join requests, edit it, close
 /// or reopen it, and delete it.
@@ -47,9 +49,13 @@ class CollaborationManageScreen extends StatelessWidget {
   ) async {
     try {
       await action();
-      if (context.mounted) showCommunitySnackBar(context, doneMessage);
+      if (context.mounted) {
+        showFeedback(context, doneMessage, kind: FeedbackKind.success);
+      }
     } on DataException catch (e) {
-      if (context.mounted) showCommunitySnackBar(context, e.message);
+      if (context.mounted) {
+        showFeedback(context, e.message, kind: FeedbackKind.error);
+      }
     }
   }
 
@@ -67,11 +73,13 @@ class CollaborationManageScreen extends StatelessWidget {
     try {
       await provider.deleteCollaboration(project);
     } on DataException catch (e) {
-      if (context.mounted) showCommunitySnackBar(context, e.message);
+      if (context.mounted) {
+        showFeedback(context, e.message, kind: FeedbackKind.error);
+      }
       return;
     }
     if (!context.mounted) return;
-    showCommunitySnackBar(context, 'Collaboration deleted.');
+    showFeedback(context, 'Collaboration deleted.', kind: FeedbackKind.success);
     Navigator.of(context).pop();
   }
 
@@ -82,6 +90,7 @@ class CollaborationManageScreen extends StatelessWidget {
       message:
           '${r.requesterName} will not be able to request this project again.',
       confirmLabel: 'Decline',
+      icon: Icons.person_remove_outlined,
     );
     if (!confirmed || !context.mounted) return;
     await _run(
@@ -106,10 +115,11 @@ class CollaborationManageScreen extends StatelessWidget {
             : const Center(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.all(AppSpacing.page),
-                  child: CommunityListMessage(
-                    icon: Icons.search_off,
+                  child: EmptyState(
+                    kind: EmptyStateKind.unavailable,
+                    icon: Icons.folder_off_outlined,
                     title: 'Collaboration not found',
-                    description: 'It may have been deleted.',
+                    message: 'It may have been deleted.',
                   ),
                 ),
               ),
@@ -198,22 +208,23 @@ class CollaborationManageScreen extends StatelessWidget {
             TeamCapacityCard(collaboration: project),
             _SectionTitle('Waiting for your answer', count: pending.length),
             if (requests.hasError)
-              CommunityListMessage(
-                icon: Icons.cloud_off,
+              EmptyState.error(
                 title: 'Could not load requests',
-                description: requests.errorMessage!,
+                message: requests.errorMessage!,
                 onRetry: requests.retry,
               )
             else if (requests.isLoading)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator()),
+              SkeletonList(
+                label: 'Loading join requests',
+                count: 2,
+                builder: (_) => const SkeletonCard(chips: false),
               )
             else if (pending.isEmpty)
-              const CommunityListMessage(
+              const EmptyState(
                 icon: Icons.inbox_outlined,
+                tone: AppColors.academicTone,
                 title: 'No new requests',
-                description: 'Students who want to join will show up here.',
+                message: 'Students who want to join will show up here.',
               )
             else
               for (final (i, r) in pending.indexed) ...[

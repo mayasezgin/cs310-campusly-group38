@@ -375,7 +375,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'chess');
       await tester.pumpAndSettle();
 
-      expect(find.text('No matching events found.'), findsOneWidget);
+      expect(find.text('No matching events'), findsOneWidget);
+      expect(find.text('No Sports event matches "chess".'), findsOneWidget);
       await tester.tap(find.text('Clear search and filters'));
       await tester.pumpAndSettle();
 

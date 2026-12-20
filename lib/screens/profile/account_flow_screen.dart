@@ -6,6 +6,7 @@ import '../../theme/club_theme.dart';
 import '../club/account_profile_screen.dart';
 import '../club/club_login_screen.dart';
 import '../club/verify_email_screen.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Login, sign-up, profile completion and email verification for students
 /// and clubs, opened from the Profile tab.
@@ -35,11 +36,11 @@ class _AccountFlowScreenState extends State<AccountFlowScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final account = context.read<ClubAuthProvider>().account;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Welcome, ${account?.name ?? 'back'}.')),
-        );
+      showFeedback(
+        context,
+        'Welcome, ${account?.name ?? 'back'}.',
+        kind: FeedbackKind.success,
+      );
       Navigator.of(context).maybePop();
     });
   }

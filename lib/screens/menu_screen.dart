@@ -9,7 +9,8 @@ import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/date_labels.dart';
-import '../widgets/student_data_state.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 
 /// Loads the menus from [from] to [to] (inclusive calendar days).
 typedef MenuRangeLoader =
@@ -215,13 +216,24 @@ class _MenuScreenState extends State<MenuScreen> {
     required VoidCallback? onRetry,
   }) {
     if (isLoading) {
-      return const StudentDataStateView.loading(
-        message: 'Loading cafeteria menu...',
+      // The two panels keep their place, with placeholder dishes.
+      return _mealLayout(
+        const _MealPanel.loading(
+          meal: 'Lunch',
+          icon: Icons.wb_sunny_outlined,
+          tone: AppColors.diningTone,
+        ),
+        const _MealPanel.loading(
+          meal: 'Dinner',
+          icon: Icons.nightlight_outlined,
+          tone: AppColors.academicTone,
+        ),
       );
     }
     if (loadError != null) {
-      return StudentDataStateView.error(
-        message: 'Could not load cafeteria menu.',
+      return EmptyState.error(
+        title: 'Could not load the cafeteria menu',
+        message: loadError,
         onRetry: onRetry,
       );
     }
@@ -247,29 +259,33 @@ class _MenuScreenState extends State<MenuScreen> {
       items: menu?.dinner ?? const [],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= _twoColumnWidth) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: lunch),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(child: dinner),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _mealLayout(lunch, dinner);
+  }
+
+  /// Lunch and dinner side by side on wide screens, one above the other on
+  /// phones.
+  Widget _mealLayout(Widget lunch, Widget dinner) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth >= _twoColumnWidth) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            lunch,
-            const SizedBox(height: AppSpacing.lg),
-            dinner,
+            Expanded(child: lunch),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: dinner),
           ],
         );
-      },
-    );
-  }
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          lunch,
+          const SizedBox(height: AppSpacing.lg),
+          dinner,
+        ],
+      );
+    },
+  );
 }
 
 /// "Dining" and the calendar button.
@@ -526,12 +542,21 @@ class _MealPanel extends StatelessWidget {
     required this.icon,
     required this.tone,
     required this.items,
-  });
+  }) : isLoading = false;
+
+  /// The panel with placeholder dishes, while the menu loads.
+  const _MealPanel.loading({
+    required this.meal,
+    required this.icon,
+    required this.tone,
+  }) : items = const [],
+       isLoading = true;
 
   final String meal;
   final IconData icon;
   final CategoryTone tone;
   final List<MenuItem> items;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -578,7 +603,21 @@ class _MealPanel extends StatelessWidget {
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              child: items.isEmpty
+              child: isLoading
+                  // Only the dishes pulse; the meal header is real.
+                  ? SkeletonPulse(
+                      label: 'Loading ${meal.toLowerCase()} menu',
+                      child: const Column(
+                        children: [
+                          _DishRowSkeleton(),
+                          _DishDivider(),
+                          _DishRowSkeleton(),
+                          _DishDivider(),
+                          _DishRowSkeleton(),
+                        ],
+                      ),
+                    )
+                  : items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Text(
@@ -592,14 +631,7 @@ class _MealPanel extends StatelessWidget {
                   : Column(
                       children: [
                         for (var i = 0; i < items.length; i++) ...[
-                          if (i > 0)
-                            const Divider(
-                              height: 1,
-                              thickness: 1,
-                              indent: AppSpacing.lg,
-                              endIndent: AppSpacing.lg,
-                              color: AppColors.line,
-                            ),
+                          if (i > 0) const _DishDivider(),
                           _DishRow(item: items[i]),
                         ],
                       ],
@@ -667,6 +699,49 @@ class _DishRow extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// The thin line between dishes.
+class _DishDivider extends StatelessWidget {
+  const _DishDivider();
+
+  @override
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    indent: AppSpacing.lg,
+    endIndent: AppSpacing.lg,
+    color: AppColors.line,
+  );
+}
+
+/// A placeholder for a [_DishRow]: the category and the dish name.
+class _DishRowSkeleton extends StatelessWidget {
+  const _DishRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: SkeletonLine(style: textTheme.labelMedium, widthFactor: 0.6),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            flex: 3,
+            child: SkeletonLine(style: textTheme.bodyMedium, widthFactor: 0.8),
+          ),
+        ],
       ),
     );
   }

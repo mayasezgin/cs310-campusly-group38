@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_event_repository.dart';
+import 'package:campusly/widgets/skeleton.dart';
 
 const chessClub = ClubAccount(
   uid: 'uid-chess',
@@ -300,10 +301,14 @@ void main() {
           const MaterialApp(home: ClubDashboardScreen()),
         ),
       );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // Placeholder cards shaped like the events, instead of a spinner.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ClubEventCardSkeleton), findsNWidgets(3));
+      expect(find.bySemanticsLabel('Loading your events'), findsOneWidget);
 
       await tester.pumpAndSettle();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ClubEventCardSkeleton), findsNothing);
+      expect(find.byType(SkeletonPulse), findsNothing);
       expect(find.text('Chess Tournament'), findsOneWidget);
     });
 

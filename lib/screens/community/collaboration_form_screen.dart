@@ -9,6 +9,7 @@ import '../../widgets/form/form_scaffold.dart';
 import '../../widgets/form/form_section.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import 'community_widgets.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Form for posting a Project Collaboration idea, or editing one of the
 /// signed-in student's ideas when [collaboration] is given.
@@ -76,7 +77,11 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
   Future<void> _save() async {
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
-      showCommunitySnackBar(context, 'Please fix the errors above.');
+      showFeedback(
+        context,
+        'Please fix the errors above.',
+        kind: FeedbackKind.warning,
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -113,9 +118,10 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
       return;
     }
     if (!mounted) return;
-    showCommunitySnackBar(
+    showFeedback(
       context,
       _isEditing ? 'Collaboration updated.' : 'Collaboration posted.',
+      kind: FeedbackKind.success,
     );
     Navigator.of(context).pop();
   }

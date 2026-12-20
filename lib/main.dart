@@ -228,10 +228,18 @@ class _CampuslyNavigationState extends State<_CampuslyNavigation>
           opacity: _contentOpacity,
           alwaysIncludeSemantics: true,
           // Keeps every tab alive, so each one keeps its scroll position,
-          // filters and search while another tab is shown.
+          // filters and search while another tab is shown. Animations on
+          // hidden tabs, such as loading placeholders, pause until the tab
+          // is shown again.
           child: IndexedStack(
             index: _selectedIndex,
-            children: [for (final tab in AppTab.values) screenFor(tab)],
+            children: [
+              for (final tab in AppTab.values)
+                TickerMode(
+                  enabled: tab.index == _selectedIndex,
+                  child: screenFor(tab),
+                ),
+            ],
           ),
         ),
       ),

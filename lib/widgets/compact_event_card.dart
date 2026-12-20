@@ -6,6 +6,7 @@ import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../utils/date_labels.dart';
 import 'event_poster.dart';
+import 'skeleton.dart';
 
 /// A compact event row: a poster thumbnail, when the event happens, its
 /// title and place, and an optional bookmark button.
@@ -146,6 +147,79 @@ class CompactEventCard extends StatelessWidget {
         side: AppBorders.hairline,
       ),
       clipBehavior: Clip.antiAlias,
+      child: row,
+    );
+  }
+}
+
+/// A placeholder with the size and layout of a [CompactEventCard] with a
+/// one-line title, shown while events load. Wrap it in a [SkeletonPulse].
+class CompactEventCardSkeleton extends StatelessWidget {
+  const CompactEventCardSkeleton({
+    super.key,
+    this.framed = true,
+    this.withSaveButton = true,
+  });
+
+  /// In a white card, like [CompactEventCard.framed].
+  final bool framed;
+
+  /// Leaves room for the bookmark button.
+  final bool withSaveButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final row = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        10,
+        withSaveButton ? AppSpacing.xs : AppSpacing.md,
+        10,
+      ),
+      child: Row(
+        children: [
+          const SkeletonBlock(
+            width: CompactEventCard.thumbnailSide,
+            height: CompactEventCard.thumbnailSide,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(style: textTheme.labelSmall, widthFactor: 0.4),
+                const SizedBox(height: 2),
+                SkeletonLine(style: textTheme.titleSmall, widthFactor: 0.8),
+                const SizedBox(height: 2),
+                SkeletonLine(style: textTheme.bodySmall, widthFactor: 0.5),
+              ],
+            ),
+          ),
+          if (withSaveButton) ...[
+            // Where the 48 dp bookmark button goes.
+            const SizedBox.square(
+              dimension: AppSizes.control,
+              child: Center(
+                child: SkeletonBlock(
+                  width: AppIconSize.md,
+                  height: AppIconSize.md,
+                  radius: AppRadius.badge / 2,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+        ],
+      ),
+    );
+    if (!framed) return row;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.fromBorderSide(AppBorders.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
       child: row,
     );
   }

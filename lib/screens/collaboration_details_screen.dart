@@ -11,9 +11,11 @@ import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/bottom_action_bar.dart';
-import '../widgets/community_list.dart';
 import '../widgets/community_tags.dart';
 import 'community/collaboration_manage_screen.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/confirmation_dialog.dart';
+import '../widgets/feedback_snack_bar.dart';
 
 /// One collaboration: its title, owner, description, skills and team
 /// availability, with the action for the signed-in account in a bar at the
@@ -174,7 +176,11 @@ class _JoinAction extends StatelessWidget {
       builder: (_) => _JoinRequestDialog(project: project),
     );
     if (!context.mounted || sent != true) return;
-    _showSnackBar(context, 'Your join request has been sent.');
+    showFeedback(
+      context,
+      'Your join request has been sent.',
+      kind: FeedbackKind.success,
+    );
   }
 
   Future<void> _withdraw(
@@ -185,18 +191,15 @@ class _JoinAction extends StatelessWidget {
     try {
       await provider.withdrawRequest(request);
       if (!context.mounted) return;
-      _showSnackBar(context, 'Join request withdrawn.');
+      showFeedback(
+        context,
+        'Join request withdrawn.',
+        kind: FeedbackKind.success,
+      );
     } on DataException catch (error) {
       if (!context.mounted) return;
-      _showSnackBar(context, error.message);
+      showFeedback(context, error.message, kind: FeedbackKind.error);
     }
-  }
-
-  /// Shows [message] at once, in place of an earlier one.
-  static void _showSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -410,20 +413,14 @@ class _Unavailable extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.page),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CommunityListMessage(
-              icon: Icons.folder_off_outlined,
-              title: 'Collaboration unavailable',
-              description: message ?? 'This project may have been removed.',
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Go back'),
-            ),
-          ],
+        child: EmptyState(
+          kind: EmptyStateKind.unavailable,
+          icon: Icons.folder_off_outlined,
+          title: 'Collaboration unavailable',
+          message: message ?? 'This project may have been removed.',
+          actionLabel: 'Go back',
+          actionIcon: Icons.arrow_back,
+          onAction: () => Navigator.pop(context),
         ),
       ),
     );
@@ -487,52 +484,45 @@ class _JoinRequestDialogState extends State<_JoinRequestDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Request to join'),
-      // Scrolls with the keyboard open or with large text.
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.project.title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+    final error = _error;
+    return CampuslyDialog(
+      title: 'Request to join',
+      icon: Icons.group_add_outlined,
+      tone: AppColors.academicTone,
+      message:
+          'Introduce yourself to the owner of "${widget.project.title}". '
+          'A message is optional.',
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _messageController,
+            enabled: !_submitting,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: CollaborationRequest.messageMaxLength,
+            decoration: const InputDecoration(
+              labelText: 'Message',
+              hintText: 'I would love to contribute because...',
             ),
-            const SizedBox(height: AppSpacing.md),
-            const Text(
-              'Introduce yourself to the project owner '
-              '(optional).',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _messageController,
-              enabled: !_submitting,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: CollaborationRequest.messageMaxLength,
-              decoration: const InputDecoration(
-                hintText: 'I would love to contribute because...',
-                border: OutlineInputBorder(),
+          ),
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.error),
               ),
             ),
-            if (_error != null)
-              Text(_error!, style: const TextStyle(color: AppColors.error)),
-          ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submitting ? null : _submit,
-          child: Text(_submitting ? 'Sending...' : 'Send request'),
-        ),
-      ],
+      actions: DialogActions(
+        confirmLabel: _submitting ? 'Sending...' : 'Send request',
+        onConfirm: _submitting ? null : _submit,
+        onCancel: _submitting ? null : () => Navigator.pop(context, false),
+      ),
     );
   }
 }

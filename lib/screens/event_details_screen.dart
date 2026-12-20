@@ -12,6 +12,7 @@ import '../utils/date_labels.dart';
 import '../utils/event_category_labels.dart';
 import '../widgets/campusly_card.dart';
 import '../widgets/event_poster.dart';
+import '../widgets/confirmation_dialog.dart';
 
 /// One event: its poster, title, category, organizer, date, time, place and
 /// description, with a button to save it.
@@ -33,22 +34,17 @@ class EventDetailsScreen extends StatelessWidget {
 
   // This is only a preview. Real notifications are not enabled.
   void showReminderPreview(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reminder Preview'),
-        content: Text(
+    showConfirmationDialog(
+      context,
+      title: 'Reminder Preview',
+      message:
           'A reminder for "${event.title}" would be '
           'scheduled 30 minutes before the event.\n\n'
           'Actual notifications are not enabled yet.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
+      buttonLabel: 'Done',
+      icon: Icons.notifications_active_outlined,
+      tone: AppColors.noticesTone,
+      barrierDismissible: true,
     );
   }
 

@@ -100,21 +100,29 @@ class FormScaffold extends StatelessWidget {
               ),
             ),
           ),
-          BottomActionBar(
-            maxWidth: maxFormWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (error != null) FormErrorBanner(message: error),
-                PrimaryButton(
-                  label: submitLabel,
-                  onPressed: onSubmit,
-                  isLoading: isSaving,
-                ),
-              ],
-            ),
-          ),
         ],
+      ),
+      // In the bottom bar slot, lifted above the keyboard, so feedback
+      // messages float above the submit button instead of covering it.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: BottomActionBar(
+          maxWidth: maxFormWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error != null) FormErrorBanner(message: error),
+              PrimaryButton(
+                label: submitLabel,
+                onPressed: onSubmit,
+                isLoading: isSaving,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -731,7 +731,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(copied, link);
-      expect(find.text('Project link copied to clipboard'), findsOneWidget);
+      expect(find.text('Project link copied to clipboard.'), findsOneWidget);
     });
 
     testWidgets('Only the creator can edit or delete', (tester) async {
@@ -779,7 +779,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Delete project'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ShowcaseDetailsScreen), findsNothing);

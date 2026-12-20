@@ -282,7 +282,11 @@ void main() {
     testWidgets('waits while saved events are loading', (tester) async {
       await pumpSavedScreen(tester, SavedEvents()..save('a'), isLoading: true);
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Loading your saved events'),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('Explore Events'), findsNothing);
     });
 

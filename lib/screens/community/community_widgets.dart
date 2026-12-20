@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/club_theme.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 /// Pushes [screen] with the Campusly palette, like the club screens.
 Future<T?> pushCommunityScreen<T>(BuildContext context, Widget screen) =>
@@ -67,33 +68,12 @@ Future<bool> confirmDestructive(
   required String title,
   required String message,
   required String confirmLabel,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}
-
-/// Shows [message] in a SnackBar, replacing the current one.
-void showCommunitySnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
-}
+  IconData icon = Icons.delete_outline,
+}) => confirmAction(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+  icon: icon,
+  destructive: true,
+);

@@ -282,9 +282,13 @@ void main() {
     testWidgets('Home shows events loading state', (tester) async {
       await showHome(tester, isLoading: true);
 
-      expect(find.text('Loading upcoming events...'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Upcoming events'), findsNothing);
+      // Placeholders hold the count and the list in place, no spinner.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.bySemanticsLabel('Loading the event count'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading upcoming events'), findsOneWidget);
+      expect(find.byType(CompactEventCardSkeleton), findsNWidgets(3));
+      expect(find.text('Upcoming events'), findsOneWidget);
+      expect(find.byType(CompactEventCard), findsNothing);
       expect(find.byTooltip('Browse events'), findsOneWidget);
     });
 
@@ -633,16 +637,20 @@ void main() {
     testWidgets('Home handles an unpublished cafeteria menu', (tester) async {
       await showHome(tester, events: const [], todayMenu: null);
 
+      expect(find.text('No menu for today yet'), findsOneWidget);
       expect(
-        find.text('No cafeteria menu published for today yet.'),
+        find.text("The cafeteria hasn't published today's lunch or dinner."),
         findsOneWidget,
       );
+      // Full menu, in the header, opens other days.
+      expect(find.text('Full menu'), findsOneWidget);
     });
 
     testWidgets('shows the menu loading state', (tester) async {
       await showHome(tester, events: const [], isLoadingMenu: true);
 
-      expect(find.text("Loading today's menu..."), findsOneWidget);
+      expect(find.bySemanticsLabel("Loading today's menu"), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
     testWidgets('shows a menu error with a working retry', (tester) async {
@@ -654,7 +662,8 @@ void main() {
         onRetryMenu: () => retries++,
       );
 
-      expect(find.text("Could not load today's menu."), findsOneWidget);
+      expect(find.text("Could not load today's menu"), findsOneWidget);
+      expect(find.text('Network error'), findsOneWidget);
       await tapText(tester, 'Try Again');
       expect(retries, 1);
     });

@@ -11,6 +11,7 @@ import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
 import '../../widgets/primary_button.dart';
 import 'club_signup_screen.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Login screen for students and authorized student clubs.
 ///
@@ -44,11 +45,11 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
   Future<void> _logIn() async {
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Please fix the errors above.')),
-        );
+      showFeedback(
+        context,
+        'Please fix the errors above.',
+        kind: FeedbackKind.warning,
+      );
       return;
     }
     FocusScope.of(context).unfocus();

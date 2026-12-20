@@ -14,7 +14,6 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_sizes.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/campusly_card.dart';
-import '../../widgets/community_list.dart';
 import '../../widgets/community_tags.dart';
 import '../collaboration_details_screen.dart';
 import '../showcase_details_screen.dart';
@@ -22,6 +21,9 @@ import 'collaboration_form_screen.dart';
 import 'collaboration_manage_screen.dart';
 import 'community_widgets.dart';
 import 'showcase_form_screen.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
+import '../../widgets/feedback_snack_bar.dart';
 
 /// Tabs of [MyCommunityScreen].
 enum MyCommunityTab { showcases, collaborations, requests }
@@ -106,10 +108,11 @@ class MyCommunityScreen extends StatelessWidget {
                       constraints: const BoxConstraints(
                         maxWidth: maxContentWidth,
                       ),
-                      child: CommunityListMessage(
+                      child: EmptyState(
+                        kind: EmptyStateKind.unavailable,
                         icon: Icons.lock_outline,
                         title: 'Student account needed',
-                        description: showcases.postBlockedReason ?? '',
+                        message: showcases.postBlockedReason ?? '',
                       ),
                     ),
                   ),
@@ -127,10 +130,14 @@ class _TabList extends StatelessWidget {
     required this.isLoading,
     required this.errorMessage,
     required this.onRetry,
+    required this.skeletonLabel,
     required this.children,
   });
 
   final bool isLoading;
+
+  /// What is loading, for screen readers.
+  final String skeletonLabel;
   final String? errorMessage;
   final VoidCallback onRetry;
   final List<Widget> children;
@@ -147,16 +154,31 @@ class _TabList extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(side, AppSpacing.lg, side, AppSpacing.xl),
       children: [
         if (error != null)
-          CommunityListMessage(
-            icon: Icons.cloud_off,
+          EmptyState.error(
             title: 'Something went wrong',
-            description: error,
+            message: error,
             onRetry: onRetry,
           )
         else if (isLoading)
-          const Padding(
-            padding: EdgeInsets.all(AppSpacing.xxl),
-            child: Center(child: CircularProgressIndicator()),
+          // The count row, then cards, in the places they will take.
+          SkeletonPulse(
+            label: skeletonLabel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  child: SkeletonLine(
+                    style: Theme.of(context).textTheme.labelLarge,
+                    widthFactor: 0.25,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const SkeletonCard(),
+                const SizedBox(height: AppSpacing.md),
+                const SkeletonCard(),
+              ],
+            ),
           )
         else
           for (var i = 0; i < children.length; i++) ...[
@@ -229,9 +251,13 @@ class _MyShowcasesTab extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     try {
       await context.read<ShowcaseProvider>().deleteShowcase(showcase);
-      if (context.mounted) showCommunitySnackBar(context, 'Project deleted.');
+      if (context.mounted) {
+        showFeedback(context, 'Project deleted.', kind: FeedbackKind.success);
+      }
     } on DataException catch (e) {
-      if (context.mounted) showCommunitySnackBar(context, e.message);
+      if (context.mounted) {
+        showFeedback(context, e.message, kind: FeedbackKind.error);
+      }
     }
   }
 
@@ -244,6 +270,7 @@ class _MyShowcasesTab extends StatelessWidget {
       isLoading: provider.isLoading,
       errorMessage: provider.errorMessage,
       onRetry: provider.retry,
+      skeletonLabel: 'Loading your projects',
       children: [
         _TabHeader(
           count: _count(mine.length, 'project'),
@@ -253,11 +280,12 @@ class _MyShowcasesTab extends StatelessWidget {
           ),
         ),
         if (mine.isEmpty)
-          const CommunityListMessage(
+          // Share Project, just above, adds one.
+          const EmptyState(
             icon: Icons.lightbulb_outline,
+            tone: AppColors.noticesTone,
             title: 'No projects yet',
-            description:
-                'Share something you built so other students can see it.',
+            message: 'Share something you built so other students can see it.',
           )
         else
           for (final showcase in mine)
@@ -292,6 +320,7 @@ class _MyCollaborationsTab extends StatelessWidget {
       isLoading: provider.isLoading,
       errorMessage: provider.errorMessage,
       onRetry: provider.retry,
+      skeletonLabel: 'Loading your collaborations',
       children: [
         _TabHeader(
           count: _count(mine.length, 'idea'),
@@ -301,10 +330,12 @@ class _MyCollaborationsTab extends StatelessWidget {
           ),
         ),
         if (mine.isEmpty)
-          const CommunityListMessage(
+          // Post an Idea, just above, adds one.
+          const EmptyState(
             icon: Icons.group_add_outlined,
+            tone: AppColors.academicTone,
             title: 'No collaborations yet',
-            description: 'Post a project idea and the skills you need.',
+            message: 'Post a project idea and the skills you need.',
           )
         else
           for (final project in mine)
@@ -344,13 +375,18 @@ class _SentRequestsTab extends StatelessWidget {
       message:
           'Your request to join "${r.collaborationTitle}" will be removed.',
       confirmLabel: 'Withdraw',
+      icon: Icons.undo,
     );
     if (!confirmed || !context.mounted) return;
     try {
       await context.read<CollaborationRequestProvider>().withdrawRequest(r);
-      if (context.mounted) showCommunitySnackBar(context, 'Request withdrawn.');
+      if (context.mounted) {
+        showFeedback(context, 'Request withdrawn.', kind: FeedbackKind.success);
+      }
     } on DataException catch (e) {
-      if (context.mounted) showCommunitySnackBar(context, e.message);
+      if (context.mounted) {
+        showFeedback(context, e.message, kind: FeedbackKind.error);
+      }
     }
   }
 
@@ -363,13 +399,15 @@ class _SentRequestsTab extends StatelessWidget {
       isLoading: requests.isLoading,
       errorMessage: requests.errorMessage,
       onRetry: requests.retry,
+      skeletonLabel: 'Loading your requests',
       children: [
         _TabHeader(count: _count(sent.length, 'request')),
         if (sent.isEmpty)
-          const CommunityListMessage(
+          const EmptyState(
             icon: Icons.send_outlined,
+            tone: AppColors.transportTone,
             title: 'No requests sent',
-            description:
+            message:
                 'When you ask to join a collaboration, you can follow it here.',
           )
         else

@@ -3,9 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../theme/app_sizes.dart';
 import '../theme/app_spacing.dart';
-import 'campusly_card.dart';
 
 /// How many cards fit side by side in [width] logical pixels.
 typedef CardColumnCount = int Function(BuildContext context, double width);
@@ -87,54 +85,6 @@ class CommunityFilterRow extends StatelessWidget {
           for (var i = 0; i < chips.length; i++) ...[
             if (i > 0) const SizedBox(width: AppSpacing.sm),
             chips[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// An empty or error message in a white card, with an optional retry.
-class CommunityListMessage extends StatelessWidget {
-  const CommunityListMessage({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.onRetry,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return CampuslyCard(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        children: [
-          Icon(icon, size: AppIconSize.xl, color: AppColors.primary),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: textTheme.titleMedium?.copyWith(
-              color: AppColors.ink,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(onPressed: onRetry, child: const Text('Try Again')),
           ],
         ],
       ),
