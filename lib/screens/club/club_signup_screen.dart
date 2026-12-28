@@ -9,6 +9,7 @@ import '../../utils/validators.dart';
 import '../../widgets/account_role_selector.dart';
 import '../../widgets/auth_page.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/feedback_snack_bar.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
@@ -56,7 +57,15 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     final auth = context.read<ClubAuthProvider>();
     if (auth.isBusy) return;
     setState(() => _errorMessage = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      // On a small screen the fields with errors can be out of view.
+      showFeedback(
+        context,
+        'Please fix the errors above.',
+        kind: FeedbackKind.warning,
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
 
     final email = _emailController.text.trim();

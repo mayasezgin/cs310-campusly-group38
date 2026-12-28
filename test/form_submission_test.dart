@@ -126,6 +126,47 @@ Future<void> fillSignUp(
 
 void main() {
   group('Sign up', () {
+    testWidgets('invalid input shows field errors and creates no account', (
+      tester,
+    ) async {
+      await pumpForm(tester, const ClubSignUpScreen());
+      await fillSignUp(
+        tester,
+        email: 'not-an-email',
+        password: 'short',
+        confirm: 'different',
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+      expect(
+        find.text('Password must be at least 8 characters.'),
+        findsOneWidget,
+      );
+      expect(find.text('Passwords do not match.'), findsOneWidget);
+      expect(auth.signUpCount, 0);
+    });
+
+    testWidgets('says to fix the errors when they are scrolled out of view', (
+      tester,
+    ) async {
+      await pumpForm(
+        tester,
+        const ClubSignUpScreen(),
+        size: const Size(320, 480),
+      );
+      final button = find.widgetWithText(FilledButton, 'Sign Up');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Club name is required.').hitTestable(), findsNothing);
+      expect(find.text('Please fix the errors above.'), findsOneWidget);
+    });
+
     testWidgets('a quick double tap creates one account without an error', (
       tester,
     ) async {
