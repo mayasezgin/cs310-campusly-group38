@@ -23,6 +23,7 @@ import 'state/community_providers.dart';
 import 'state/event_provider.dart';
 import 'state/menu_provider.dart';
 import 'state/saved_events.dart';
+import 'state/saved_events_provider.dart';
 import 'state/user_preferences.dart';
 import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
@@ -52,10 +53,9 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (_) => ClubAuthProvider(FirebaseAuthService()),
         ),
-        // Bookmarked events, shared by every bookmark button.
-        ChangeNotifierProvider(
-          create: (_) => SavedEvents(preferences: preferences),
-        ),
+        // Bookmarked events, shared by every bookmark button. Each account
+        // has its own list, so it follows ClubAuthProvider.
+        savedEventsProvider(preferences),
         // The student's settings, such as the last selected event category.
         ChangeNotifierProvider(
           create: (_) => UserPreferences(preferences: preferences),

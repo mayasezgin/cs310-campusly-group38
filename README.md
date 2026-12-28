@@ -1,19 +1,19 @@
 # Campusly: Campus Cafeteria & Events App
 
-A Flutter mobile app that shows the daily cafeteria menu and upcoming campus events in one place, with reminders for events students want to attend. Clubs can log in and post their own events.
+Campusly is a Flutter app for university students. It shows the daily cafeteria menu and campus events in one place, lets clubs publish their own events, and lets students share projects and find teammates.
 
-## Description
+Web version: https://campusly-501a1.web.app
 
-Students currently check several websites, posters, and social media accounts to find out what is on the cafeteria menu or which club events are coming up. Campusly brings this information together and sends reminders.
+## Features
 
-**Core features**
-- Daily and weekly cafeteria menu
-- Campus events list with details
-- Filter events by category
-- Favorite / "I'm going" events
-- Reminder notification before a saved event
-- Club login (Firebase Authentication)
-- Add event form with input validation (for logged-in clubs)
+- Cafeteria menu by day and week
+- Campus events with search, category filter and details
+- Saved events, kept on the device separately for each account
+- Student and club accounts with email verification
+- Club Dashboard: add, edit and delete your own events
+- Community: share projects, look for teammates and answer join requests
+
+Everything can be browsed without an account. Publishing events needs a verified club account, and posting in Community needs a verified student account.
 
 ## Group Details
 
@@ -28,14 +28,15 @@ Students currently check several websites, posters, and social media accounts to
 
 ## Tech Stack
 
-- Flutter (Dart)
-- Firebase Firestore (menu and event data)
-- Firebase Authentication (club accounts)
-- Local storage for favorites and reminders
+- Flutter (Dart) with Provider for state management
+- Cloud Firestore for events, menus, profiles and Community posts
+- Firebase Authentication (email and password)
+- Shared Preferences for saved events and the last event category
 
 ## Requirements
 
-- Flutter 3.41.2 (stable channel, Dart 3.11.0). Check with `flutter --version`.
+- Flutter 3.41.2 or newer (stable channel, Dart 3.11.0). Also tested with
+  Flutter 3.47.5. Check with `flutter --version`.
 - For Android builds: a JDK from 17 to 25 (developed and tested with JDK 21). The
   Android build uses Gradle 9.1.0, Android Gradle Plugin 8.11.1 and Kotlin 2.2.20.
 - If `flutter doctor` reports Android licenses that are not accepted, run
@@ -64,14 +65,45 @@ To undo this later, run `flutter config --jdk-dir=""`.
 
 ## Getting Started
 
-This project was set up with Flutter 3.41.2 (stable).
-
 With an Android or iOS device, emulator, or simulator available, run these
 commands from the repository root:
 
 ```sh
 flutter pub get
 flutter run
+```
+
+To run it in a browser instead, use `flutter run -d chrome`.
+
+## Data Source Setup
+
+No setup is needed to run the app. The Firebase configuration files are in the
+repository and connect it to our Firebase project, which already has demo
+events, menus and Community posts.
+
+To use your own Firebase project:
+
+1. Create a project, turn on Email/Password sign-in in Authentication, and
+   create a Cloud Firestore database.
+2. Run `flutterfire configure` from the repository root.
+3. Deploy the rules and indexes with
+   `firebase deploy --only firestore:rules,firestore:indexes`.
+4. Add cafeteria menus in the Firebase Console, in the `menus` collection. The
+   app only reads them. Each document ID is a date such as `2026-12-28`,
+   and the fields are described in `lib/models/menu.dart`.
+
+## Running the Tests
+
+```sh
+flutter analyze
+flutter test
+```
+
+The tests are in `test/` and use the in-memory fakes in `test/fakes/`, so they
+need no emulator, Firebase account or internet connection. To run one file:
+
+```sh
+flutter test test/saved_events_account_test.dart
 ```
 
 ## Testing Firestore Security Rules
@@ -98,3 +130,11 @@ Project Collaboration screens are documented in
 Club accounts need a club profile in `users/{uid}` to manage events. Steps
 for club accounts created before profiles existed are in
 [docs/club_account_migration.md](docs/club_account_migration.md).
+
+## Known Issues
+
+- "Set reminder" on the event details page only shows a preview. It doesn't
+  schedule a notification yet.
+- Events saved while logged in with a version before 1.0 stay in the guest
+  list of that device, because the old version didn't store whose they were.
+- Cafeteria menus can only be added in the Firebase Console, not in the app.

@@ -5,8 +5,13 @@ import '../models/event.dart';
 
 /// Keys under which Campusly stores its settings on the device.
 abstract final class PreferenceKeys {
-  /// The IDs of the events the student has saved, as a list of strings.
+  /// The IDs of the events saved without an account, as a list of strings.
   static const savedEventIds = 'saved_event_ids';
+
+  /// The key of the events saved by the account [uid], or of the guest's
+  /// when it is null. Accounts that share a device never share a list.
+  static String savedEventIdsFor(String? uid) =>
+      uid == null ? savedEventIds : '${savedEventIds}_$uid';
 
   /// The category last selected on the Events screen: an [EventCategory]
   /// name, or [PreferencesService.allEventsValue] for All Events.
@@ -39,17 +44,19 @@ class PreferencesService {
     }
   }
 
-  /// The stored saved event IDs, in the order they were saved, without
-  /// duplicates or empty IDs. Empty when none (or an invalid value) is stored.
-  Set<String> readSavedEventIds() {
-    final value = _preferences.get(PreferenceKeys.savedEventIds);
+  /// The stored saved event IDs of the account [uid] (the guest's when it is
+  /// null), in the order they were saved, without duplicates or empty IDs.
+  /// Empty when none (or an invalid value) is stored.
+  Set<String> readSavedEventIds({String? uid}) {
+    final value = _preferences.get(PreferenceKeys.savedEventIdsFor(uid));
     if (value is! List) return {};
     return value.whereType<String>().where((id) => id.isNotEmpty).toSet();
   }
 
-  /// Stores [ids] as the saved event IDs, replacing the previous ones.
-  Future<bool> writeSavedEventIds(Iterable<String> ids) {
-    const key = PreferenceKeys.savedEventIds;
+  /// Stores [ids] as the saved event IDs of the account [uid] (the guest's
+  /// when it is null), replacing the previous ones.
+  Future<bool> writeSavedEventIds(Iterable<String> ids, {String? uid}) {
+    final key = PreferenceKeys.savedEventIdsFor(uid);
     return _write(
       key,
       () => _preferences.setStringList(key, ids.toSet().toList()),

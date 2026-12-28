@@ -8,6 +8,7 @@ import 'package:campusly/services/preferences_service.dart';
 import 'package:campusly/state/event_provider.dart';
 import 'package:campusly/state/menu_provider.dart';
 import 'package:campusly/state/saved_events.dart';
+import 'package:campusly/state/saved_events_provider.dart';
 import 'package:campusly/state/user_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,8 @@ import 'fakes/fake_auth_service.dart';
 import 'fakes/fake_collaboration_repository.dart';
 import 'fakes/fake_showcase_repository.dart';
 
-const savedKey = PreferenceKeys.savedEventIds;
+// The app below is signed in as Ada, so her own list is used.
+final savedKey = PreferenceKeys.savedEventIdsFor(studentAda.uid);
 const categoryKey = PreferenceKeys.selectedEventCategory;
 
 /// The app with the providers from main.dart, storing settings in
@@ -43,9 +45,7 @@ Widget persistentApp(
       showcases: FakeShowcaseRepository([]),
       collaborations: FakeCollaborationRepository(collaborations: []),
     ),
-    ChangeNotifierProvider(
-      create: (_) => SavedEvents(preferences: preferences),
-    ),
+    savedEventsProvider(preferences),
     ChangeNotifierProvider(
       create: (_) => UserPreferences(preferences: preferences),
     ),

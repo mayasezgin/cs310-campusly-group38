@@ -43,6 +43,8 @@ class _ClubLoginScreenState extends State<ClubLoginScreen> {
   }
 
   Future<void> _logIn() async {
+    // A second tap can arrive before the button shows that it is busy.
+    if (context.read<ClubAuthProvider>().isBusy) return;
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
       showFeedback(

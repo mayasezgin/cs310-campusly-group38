@@ -174,6 +174,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
   }
 
   Future<void> _save() async {
+    // A second tap can arrive before the button shows that it is busy.
+    if (_isSaving) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) {
       messenger.showFeedback(

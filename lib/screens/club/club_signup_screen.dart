@@ -9,6 +9,7 @@ import '../../utils/validators.dart';
 import '../../widgets/account_role_selector.dart';
 import '../../widgets/auth_page.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/feedback_snack_bar.dart';
 import '../../widgets/form/form_error_banner.dart';
 import '../../widgets/form/labeled_text_field.dart';
 import '../../widgets/form/password_field.dart';
@@ -52,11 +53,21 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
   }
 
   Future<void> _signUp() async {
+    // A second tap can arrive before the button shows that it is busy.
+    final auth = context.read<ClubAuthProvider>();
+    if (auth.isBusy) return;
     setState(() => _errorMessage = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      // On a small screen the fields with errors can be out of view.
+      showFeedback(
+        context,
+        'Please fix the errors above.',
+        kind: FeedbackKind.warning,
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
 
-    final auth = context.read<ClubAuthProvider>();
     final email = _emailController.text.trim();
     try {
       await auth.signUp(
@@ -71,6 +82,10 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     }
     if (!mounted) return;
 
+    final nextStep = _role == UserRole.club
+        ? 'open the Club Dashboard'
+        : 'post in Community';
+
     // The account exists even if the email failed; the next screen can
     // resend it.
     await showConfirmationDialog(
@@ -78,7 +93,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
       title: 'Account Created',
       message: auth.verificationEmailError == null
           ? 'We sent a verification link to $email. Verify your email to '
-                'open the Club Dashboard.'
+                '$nextStep.'
           : "We couldn't send the verification email. You can send it "
                 'again on the next screen.',
       buttonLabel: 'Continue',

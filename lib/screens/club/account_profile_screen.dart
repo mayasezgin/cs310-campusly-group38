@@ -41,6 +41,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   }
 
   Future<void> _save() async {
+    // A second tap can arrive before the button shows that it is busy.
+    if (context.read<ClubAuthProvider>().isBusy) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _error = null);
