@@ -140,6 +140,21 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('a student is not told about the Club Dashboard', (
+      tester,
+    ) async {
+      await pumpForm(tester, const ClubSignUpScreen());
+      await tester.tap(find.text('Student'));
+      await tester.pumpAndSettle();
+      await fillSignUp(tester, nameLabel: 'Full Name');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Account Created'), findsOneWidget);
+      expect(find.textContaining('Club Dashboard'), findsNothing);
+      expect(find.textContaining('post in Community'), findsOneWidget);
+    });
   });
 
   group('Quick double tap', () {

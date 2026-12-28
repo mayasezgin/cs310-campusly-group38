@@ -73,6 +73,10 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
     }
     if (!mounted) return;
 
+    final nextStep = _role == UserRole.club
+        ? 'open the Club Dashboard'
+        : 'post in Community';
+
     // The account exists even if the email failed; the next screen can
     // resend it.
     await showConfirmationDialog(
@@ -80,7 +84,7 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
       title: 'Account Created',
       message: auth.verificationEmailError == null
           ? 'We sent a verification link to $email. Verify your email to '
-                'open the Club Dashboard.'
+                '$nextStep.'
           : "We couldn't send the verification email. You can send it "
                 'again on the next screen.',
       buttonLabel: 'Continue',
