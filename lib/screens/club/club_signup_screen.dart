@@ -52,11 +52,13 @@ class _ClubSignUpScreenState extends State<ClubSignUpScreen> {
   }
 
   Future<void> _signUp() async {
+    // A second tap can arrive before the button shows that it is busy.
+    final auth = context.read<ClubAuthProvider>();
+    if (auth.isBusy) return;
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
-    final auth = context.read<ClubAuthProvider>();
     final email = _emailController.text.trim();
     try {
       await auth.signUp(

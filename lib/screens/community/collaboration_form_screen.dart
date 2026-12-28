@@ -75,6 +75,8 @@ class _CollaborationFormScreenState extends State<CollaborationFormScreen> {
   }
 
   Future<void> _save() async {
+    // A second tap can arrive before the button shows that it is busy.
+    if (_isSaving) return;
     setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) {
       showFeedback(
