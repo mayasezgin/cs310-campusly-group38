@@ -17,6 +17,7 @@ import 'community/showcase_form_screen.dart';
 import 'profile/account_flow_screen.dart';
 import 'showcase_screen.dart';
 import '../widgets/feedback_snack_bar.dart';
+import '../widgets/cached_data_notice.dart';
 
 /// The two sections of the Community tab.
 enum CommunitySection { showcase, collaborate }
@@ -129,6 +130,9 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
   Widget build(BuildContext context) {
     final gutter = AppSpacing.pageGutter(MediaQuery.sizeOf(context).width);
     final isShowcase = selectedSection == CommunitySection.showcase;
+    final showcaseIsFromCache = context.select<ShowcaseProvider, bool>(
+      (provider) => provider.isFromCache,
+    );
 
     return ColoredBox(
       color: AppColors.background,
@@ -213,6 +217,19 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
               ],
             ),
           ),
+          if (isShowcase && showcaseIsFromCache)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                AppSpacing.sm,
+                gutter,
+                AppSpacing.sm,
+              ),
+              child: CachedDataNotice(
+                isStale: showcaseIsFromCache,
+                onRetry: context.read<ShowcaseProvider>().retry,
+              ),
+            ),
           // Both sections stay alive, so each keeps its search, filter and
           // scroll position while the other one is shown.
           Expanded(
