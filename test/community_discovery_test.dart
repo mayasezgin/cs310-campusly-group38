@@ -8,6 +8,7 @@ import 'package:campusly/screens/showcase_screen.dart';
 import 'package:campusly/state/club_auth_provider.dart';
 import 'package:campusly/state/community_providers.dart';
 import 'package:campusly/theme/app_theme.dart';
+import 'package:campusly/widgets/campusly_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -98,6 +99,31 @@ Future<void> switchTo(WidgetTester tester, String section) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('rapid showcase taps do not open duplicate detail routes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(communityTestApp());
+    await tester.pumpAndSettle();
+
+    // Call the card's tap handler twice before either navigation transition.
+    // A second tester.tap after the first push can miss the old card.
+    final projectCard = find.ancestor(
+      of: find.text('Campus Solar Tracker'),
+      matching: find.byType(CampuslyCard),
+    );
+    final onTap = tester.widget<CampuslyCard>(projectCard).onTap;
+    expect(onTap, isNotNull);
+    onTap!();
+    onTap();
+    await tester.pumpAndSettle();
+
+    // One Back action must return to Community, not another details page.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Community'), findsOneWidget);
+    expect(find.text('Campus Solar Tracker'), findsOneWidget);
   });
 
   testWidgets('remembers the selected Community section after reopening', (
