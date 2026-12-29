@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/showcase.dart';
 import '../repositories/data_exception.dart';
+import '../repositories/cached_showcase_source.dart';
 import '../repositories/showcase_repository.dart';
 import 'community_access.dart';
 
@@ -26,6 +27,7 @@ class ShowcaseProvider extends ChangeNotifier with CommunityAccountAware {
 
   List<Showcase> _showcases = const [];
   bool _isLoading = true;
+  bool _isFromCache = false;
   String? _errorMessage;
 
   /// Every showcase, newest first.
@@ -68,6 +70,9 @@ class ShowcaseProvider extends ChangeNotifier with CommunityAccountAware {
   String? get errorMessage => _errorMessage;
 
   bool get hasError => _errorMessage != null;
+
+  /// True when the visible list came from local Firestore cache.
+  bool get isFromCache => _isFromCache;
 
   /// True when loading finished without an error and there are no showcases.
   bool get isEmpty => !_isLoading && !hasError && _showcases.isEmpty;
@@ -141,7 +146,20 @@ class ShowcaseProvider extends ChangeNotifier with CommunityAccountAware {
     _subscription?.cancel();
     _isLoading = true;
     _errorMessage = null;
-    _subscription = _repository.watchShowcases().listen(
+    // Firestore offers cache metadata; in-memory test repositories can keep
+    // using the ordinary stream without needing to implement that interface.
+    final source = _repository;
+    final Stream<List<Showcase>> stream = source is CacheAwareShowcaseSource
+        ? (source as CacheAwareShowcaseSource).watchShowcasesWithCache().map((
+            snapshot,
+          ) {
+            _isFromCache = snapshot.isFromCache;
+            return snapshot.showcases;
+          })
+        : source.watchShowcases();
+    if (source is! CacheAwareShowcaseSource) _isFromCache = false;
+
+    _subscription = stream.listen(
       (showcases) {
         _showcases = List.unmodifiable(
           [...showcases]

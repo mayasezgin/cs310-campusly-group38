@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/showcase.dart';
+import 'cached_showcase_source.dart';
 import 'firestore_support.dart';
 import 'showcase_repository.dart';
 
 /// [ShowcaseRepository] backed by the Cloud Firestore `showcases`
 /// collection.
-class FirestoreShowcaseRepository implements ShowcaseRepository {
+class FirestoreShowcaseRepository
+    implements ShowcaseRepository, CacheAwareShowcaseSource {
   FirestoreShowcaseRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -25,6 +27,21 @@ class FirestoreShowcaseRepository implements ShowcaseRepository {
   @override
   Stream<List<Showcase>> watchShowcases() => guardFirestoreStream(
     _showcases.orderBy('createdAt', descending: true).snapshots().map(_parse),
+  );
+
+  /// Includes metadata-only updates so the stale-data banner can disappear
+  /// when Firestore reconnects, even if the documents themselves are unchanged.
+  @override
+  Stream<CachedShowcaseList> watchShowcasesWithCache() => guardFirestoreStream(
+    _showcases
+        .orderBy('createdAt', descending: true)
+        .snapshots(includeMetadataChanges: true)
+        .map(
+          (snapshot) => CachedShowcaseList(
+            _parse(snapshot),
+            isFromCache: snapshot.metadata.isFromCache,
+          ),
+        ),
   );
 
   @override

@@ -16,6 +16,9 @@ abstract final class PreferenceKeys {
   /// The category last selected on the Events screen: an [EventCategory]
   /// name, or [PreferencesService.allEventsValue] for All Events.
   static const selectedEventCategory = 'selected_event_category';
+
+  /// Last selected Community section (Showcase or Collaborate).
+  static const selectedCommunitySection = 'selected_community_section';
 }
 
 /// Reads and writes Campusly's settings on the device, so that providers and
@@ -78,6 +81,22 @@ class PreferencesService {
       key,
       () => _preferences.setString(key, category?.name ?? allEventsValue),
     );
+  }
+
+  /// Returns the last selected Community section.
+  /// Missing, invalid or incorrectly typed values default to Showcase.
+  String readSelectedCommunitySection() {
+    final value = _preferences.get(PreferenceKeys.selectedCommunitySection);
+    return value == 'collaborate' ? 'collaborate' : 'showcase';
+  }
+
+  /// Stores a valid Community section; invalid sections are rejected.
+  Future<bool> writeSelectedCommunitySection(String section) {
+    if (section != 'showcase' && section != 'collaborate') {
+      return Future.value(false);
+    }
+    const key = PreferenceKeys.selectedCommunitySection;
+    return _write(key, () => _preferences.setString(key, section));
   }
 
   /// Runs [write] for [key] and reports a failure as false. SharedPreferences

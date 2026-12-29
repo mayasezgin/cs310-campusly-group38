@@ -184,6 +184,35 @@ void main() {
       expect(find.text('Campus Robotics'), findsNothing);
     });
 
+    testWidgets('Search can browse matching closed projects', (tester) async {
+      await tester.pumpWidget(collaborationTestApp([robotics, art]));
+      await tester.pumpAndSettle();
+
+      // The default Open filter hides the closed Design project.
+      await tester.enterText(find.byType(TextField), 'Design');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching projects'), findsOneWidget);
+
+      // The empty state should let students see the matching project without
+      // discarding the search they already entered.
+      expect(find.text('Browse all projects'), findsOneWidget);
+      await tester.tap(find.text('Browse all projects'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Digital Art Archive'), findsOneWidget);
+      expect(find.text('Campus Robotics'), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Design',
+      );
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'All projects'))
+            .selected,
+        isTrue,
+      );
+    });
+
     testWidgets('Search without matches says so', (tester) async {
       await tester.pumpWidget(collaborationTestApp([robotics]));
       await tester.pumpAndSettle();

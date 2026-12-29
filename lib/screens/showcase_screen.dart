@@ -53,6 +53,7 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
   String searchQuery = '';
   String? selectedTag;
   final _searchController = TextEditingController();
+  bool _openingProject = false;
 
   @override
   void dispose() {
@@ -69,17 +70,23 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
     });
   }
 
-  void _openProject(Showcase project) {
-    if (widget.onOpenProject != null) {
-      widget.onOpenProject!(project);
-      return;
-    }
+  Future<void> _openProject(Showcase project) async {
+    if (_openingProject) return;
+    _openingProject = true;
+    try {
+      if (widget.onOpenProject != null) {
+        widget.onOpenProject!(project);
+        return;
+      }
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => ShowcaseDetailsScreen(showcaseId: project.id),
-      ),
-    );
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => ShowcaseDetailsScreen(showcaseId: project.id),
+        ),
+      );
+    } finally {
+      _openingProject = false;
+    }
   }
 
   @override
