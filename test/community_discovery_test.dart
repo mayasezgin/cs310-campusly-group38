@@ -11,6 +11,7 @@ import 'package:campusly/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes/community_fixtures.dart';
 import 'fakes/fake_auth_service.dart';
@@ -95,6 +96,43 @@ Future<void> switchTo(WidgetTester tester, String section) async {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('remembers the selected Community section after reopening', (
+    tester,
+  ) async {
+    await tester.pumpWidget(communityTestApp());
+    await tester.pumpAndSettle();
+    await switchTo(tester, 'Collaborate');
+    expect(createButton('Post an Idea'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(communityTestApp());
+    await tester.pumpAndSettle();
+
+    expect(createButton('Post an Idea'), findsOneWidget);
+  });
+
+  testWidgets('a Home shortcut overrides the stored Community selection', (
+    tester,
+  ) async {
+    final shortcut = ValueNotifier<SectionRequest>((
+      section: CommunitySection.showcase,
+      id: 0,
+    ));
+    addTearDown(shortcut.dispose);
+    await tester.pumpWidget(communityTestApp(request: shortcut));
+    await tester.pumpAndSettle();
+    await switchTo(tester, 'Collaborate');
+
+    shortcut.value = (section: CommunitySection.showcase, id: 1);
+    await tester.pumpAndSettle();
+
+    expect(createButton('Share Project'), findsOneWidget);
+  });
+
   testWidgets('one compact header with the switch below it', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);

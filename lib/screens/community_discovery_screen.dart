@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/preferences_service.dart';
 import '../state/collaboration_provider.dart';
 import '../state/community_access.dart';
 import '../state/showcase_provider.dart';
@@ -40,6 +43,43 @@ class CommunityDiscoveryScreen extends StatefulWidget {
 
 class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
   late CommunitySection selectedSection = widget.section;
+  PreferencesService? _preferences;
+  bool _sectionChanged = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreCommunitySection();
+  }
+
+  Future<void> _restoreCommunitySection() async {
+    final preferences = await PreferencesService.load();
+    if (!mounted) return;
+    _preferences = preferences;
+
+    // Explicit user choices and Home shortcuts take priority over storage.
+    if (_sectionChanged || widget.sectionRequestId != 0) {
+      if (preferences != null) {
+        await preferences.writeSelectedCommunitySection(selectedSection.name);
+      }
+      return;
+    }
+
+    final saved = preferences?.readSelectedCommunitySection();
+    final section = CommunitySection.values.asNameMap()[saved];
+    if (section != null && section != selectedSection) {
+      setState(() => selectedSection = section);
+    }
+  }
+
+  void _selectCommunitySection(CommunitySection section) {
+    _sectionChanged = true;
+    setState(() => selectedSection = section);
+    final preferences = _preferences;
+    if (preferences != null) {
+      unawaited(preferences.writeSelectedCommunitySection(section.name));
+    }
+  }
 
   /// The switch is at most this wide on large screens.
   static const _maxSwitchWidth = 440.0;
@@ -48,7 +88,14 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
   void didUpdateWidget(covariant CommunityDiscoveryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.sectionRequestId != oldWidget.sectionRequestId) {
+      _sectionChanged = true;
       selectedSection = widget.section;
+      final preferences = _preferences;
+      if (preferences != null) {
+        unawaited(
+          preferences.writeSelectedCommunitySection(selectedSection.name),
+        );
+      }
     }
   }
 
@@ -142,7 +189,7 @@ class _CommunityDiscoveryScreenState extends State<CommunityDiscoveryScreen> {
                         selected: {selectedSection},
                         showSelectedIcon: false,
                         onSelectionChanged: (selection) {
-                          setState(() => selectedSection = selection.first);
+                          _selectCommunitySection(selection.first);
                         },
                         style: ButtonStyle(
                           foregroundColor: WidgetStateProperty.resolveWith(
