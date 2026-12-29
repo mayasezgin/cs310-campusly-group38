@@ -68,12 +68,19 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
 
     final query = searchQuery.trim().toLowerCase();
 
-    final filteredProjects = projects.where((project) {
-      return project.title.toLowerCase().contains(query) ||
-          project.description.toLowerCase().contains(query) ||
-          project.ownerName.toLowerCase().contains(query) ||
-          project.skills.any((skill) => skill.toLowerCase().contains(query));
-    }).toList();
+    bool matchesSearch(Collaboration project) =>
+        project.title.toLowerCase().contains(query) ||
+        project.description.toLowerCase().contains(query) ||
+        project.ownerName.toLowerCase().contains(query) ||
+        project.skills.any((skill) => skill.toLowerCase().contains(query));
+
+    final filteredProjects = projects.where(matchesSearch).toList();
+    // A search result might exist but be hidden by the default Open filter.
+    final hasHiddenSearchMatches =
+        onlyOpen &&
+        query.isNotEmpty &&
+        filteredProjects.isEmpty &&
+        provider.collaborations.any(matchesSearch);
 
     final gutter = AppSpacing.pageGutter(MediaQuery.sizeOf(context).width);
 
@@ -148,8 +155,12 @@ class _CollaborationScreenState extends State<CollaborationScreen> {
                               'Try another search or browse all projects.'
                         : 'No project matches "${searchQuery.trim()}". Try '
                               'another search.',
-                    clearLabel: 'Clear search',
-                    onClear: _clearSearch,
+                    clearLabel: hasHiddenSearchMatches
+                        ? 'Browse all projects'
+                        : 'Clear search',
+                    onClear: hasHiddenSearchMatches
+                        ? () => setState(() => onlyOpen = false)
+                        : _clearSearch,
                   )
                 else ...[
                   CommunityCount(count: filteredProjects.length),
